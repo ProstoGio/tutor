@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
+import { NewQuizButton } from '@/components/admin/NewQuizButton'
 import { AppHeader } from '@/components/app/AppHeader'
 import { adminPage } from '@/lib/server/session'
 import '@/components/admin/admin.css'
+import '@/components/admin/quiz-editor.css'
 
 /* Every admin page shares the glass header; the guard also runs in each page (cached per request). */
 export default async function AdminLayout({ children }: { children: ReactNode }) {
@@ -14,11 +16,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         person="Tutor"
         items={[
           { href: '/admin', label: 'Overview' },
+          { href: '/admin/quizzes', label: 'Quizzes' },
           { href: '/admin/students', label: 'Students' },
           { href: '/admin/settings', label: 'Settings' },
         ]}
       />
       {children}
+      <NewQuizButton />
     </>
   )
 }

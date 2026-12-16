@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { emptyQuestion, emptyQuiz, type EditorQuiz } from '@/lib/quiz-editor'
+import { fakeFirestore } from '../helpers/fake-firestore'
+
+let fake = fakeFirestore()
+vi.mock('@/lib/server/firebase', () => ({ db: () => fake }))
+vi.mock('firebase-admin/firestore', () => ({ FieldValue: { serverTimestamp: () => 'now' }, Timestamp: class {} }))
+
+const { saveQuiz, deleteQuiz, setQuizArchived, readQuizForEditor, listAdminQuizzes } = await import('@/lib/server/admin-quizzes')
+
+const question = { ...emptyQuestion('single'), id: 'q1', prompt: 'g?', options: [{ id: 'a', text: '9.8', correct: true }, { id: 'b', text: '10', correct: false }] }
+const quiz = (over: Partial<EditorQuiz> = {}): EditorQuiz => ({ ...emptyQuiz(), grade: 10, topicId: 'kin', subtopicIds: ['kin--ff'], questions: [question], ...over })
+
+beforeEach(() => {
+  fake = fakeFirestore({
+    'counters/quizNumber': { next: 1 },
+    'topics/kin': { name: 'Kinematics', grades: [9, 10] },
+    'topics/opt': { name: 'Optics', grades: [11] },
+    'subtopics/kin--ff': { topicId: 'kin', name: 'Free fall', grades: [10] },
+    'subtopics/opt--l': { topicId: 'opt', name: 'Lenses', grades: [11] },
+  })
+})
+
+describe('numbering', () => {
+  it('gives new quizzes the next free number, skipping numbers taken by hand', async () => {
+    const a = await saveQuiz(null, quiz({ number: 2 }), 'admin', false)
+    const b = await saveQuiz(null, quiz(), 'admin', false)
+    const c = await saveQuiz(null, quiz(), 'admin', false)
+    expect([a.number, b.number, c.number]).toEqual([2, 1, 3])
+    expect(fake.store.get('counters/quizNumber')).toEqual({ next: 4 })
+  })
+
+  it('refuses a number another quiz already uses (across grades)', async () => {
+    await saveQuiz(null, quiz({ number: 7 }), 'admin', false)
+    await expect(saveQuiz(null, quiz({ number: 7, grade: 11 }), 'admin', false)).rejects.toThrow('Quiz N7 already exists')
+  })
+
+  it('frees the old number when a quiz is renumbered', async () => {
+    const a = await saveQuiz(null, quiz({ number: 5 }), 'admin', false)
+    await saveQuiz(a.id, quiz({ number: 6 }), 'admin', false)
+    expect(fake.store.has('quizNumbers/5')).toBe(false)
+    expect(fake.store.get('quizNumbers/6')).toEqual({ quizId: a.id })
+    await expect(saveQuiz(null, quiz({ number: 5 }), 'admin', false)).resolves.toMatchObject({ number: 5 })
+  })
+})
+
+describe('drafts and publishing', () => {
+  it('keeps a draft invisible to students and its answers out of the summary', async () => {
+    const a = await saveQuiz(null, quiz(), 'admin', false)
+    const doc = fake.store.get(`quizzes/${a.id}`)!
+    expect(doc.status).toBe('draft')
+    expect(JSON.stringify(doc)).not.toContain('9.8')
+    expect(JSON.stringify(fake.store.get(`quizzes/${a.id}/private/draft`))).toContain('9.8')
+  })
+
+  it('publishes an immutable version with names, and the summary students see', async () => {
+    const a = await saveQuiz(null, quiz(), 'admin', true)
+    expect(a).toMatchObject({ status: 'published', version: 1 })
+    const doc = fake.store.get(`quizzes/${a.id}`)!
+    expect(doc).toMatchObject({ status: 'published', grade: 10, topicName: 'Kinematics', subtopicNames: ['Free fall'], questionCount: 1, totalPoints: 1, currentVersion: 1 })
+    expect(JSON.stringify(doc)).not.toContain('9.8')
+    expect(fake.store.get(`quizzes/${a.id}/versions/1`)).toMatchObject({ version: 1, grade: 10 })
+  })
+
+  it('creates a new version only when the content changes, leaving old versions untouched', async () => {
+    const a = await saveQuiz(null, quiz(), 'admin', true)
+    const v1 = structuredClone(fake.store.get(`quizzes/${a.id}/versions/1`))
+    expect((await saveQuiz(a.id, quiz(), 'admin', true)).version).toBe(1)
+    const changed = { ...question, prompt: 'Free-fall acceleration?' }
+    expect((await saveQuiz(a.id, quiz({ questions: [changed] }), 'admin', true)).version).toBe(2)
+    expect(fake.store.get(`quizzes/${a.id}/versions/1`)).toEqual(v1)
+  })
+
+  it('saving a draft of a published quiz does not change what students see', async () => {
+    const a = await saveQuiz(null, quiz(), 'admin', true)
+    await saveQuiz(a.id, quiz({ durationMin: 99, grade: 9 }), 'admin', false)
+    expect(fake.store.get(`quizzes/${a.id}`)).toMatchObject({ status: 'published', grade: 10, durationMin: 30, unpublishedChanges: true })
+    const loaded = await readQuizForEditor(a.id)
+    expect(loaded?.quiz).toMatchObject({ durationMin: 99, grade: 9 })
+  })
+
+  it('refuses to publish an incomplete quiz, listing the problems', async () => {
+    await expect(saveQuiz(null, quiz({ subtopicIds: [] }), 'admin', true)).rejects.toMatchObject({ issues: [{ where: 'settings', message: 'Choose at least one subtopic' }] })
+  })
+
+  it('refuses a topic of another grade or a subtopic of another topic', async () => {
+    await expect(saveQuiz(null, quiz({ topicId: 'opt', subtopicIds: ['opt--l'] }), 'admin', true)).rejects.toMatchObject({ field: 'topicId' })
+    await expect(saveQuiz(null, quiz({ subtopicIds: ['opt--l'] }), 'admin', true)).rejects.toMatchObject({ field: 'subtopicIds' })
+  })
+
+  it('records publishing in the audit log', async () => {
+    await saveQuiz(null, quiz(), 'tutor@example.com', true)
+    const logs = [...fake.store.entries()].filter(([k]) => k.startsWith('adminAuditLogs/')).map(([, v]) => v)
+    expect(logs).toEqual([expect.objectContaining({ action: 'quiz.publish', actor: 'tutor@example.com' })])
+  })
+})
+
+describe('archive and delete', () => {
+  it('archives and restores', async () => {
+    const a = await saveQuiz(null, quiz(), 'admin', true)
+    expect(await setQuizArchived(a.id, true, 'admin')).toBe('archived')
+    expect(await setQuizArchived(a.id, false, 'admin')).toBe('published')
+    const d = await saveQuiz(null, quiz(), 'admin', false)
+    await setQuizArchived(d.id, true, 'admin')
+    expect(await setQuizArchived(d.id, false, 'admin')).toBe('draft')
+  })
+
+  it('deletes an unattempted quiz with its versions and frees its number', async () => {
+    const a = await saveQuiz(null, quiz({ number: 9 }), 'admin', true)
+    await deleteQuiz(a.id, 'admin')
+    expect([...fake.store.keys()].some((k) => k.startsWith(`quizzes/${a.id}`))).toBe(false)
+    expect(fake.store.has('quizNumbers/9')).toBe(false)
+    expect(await listAdminQuizzes()).toEqual([])
+  })
+
+  it('refuses to delete a quiz students have attempted', async () => {
+    const a = await saveQuiz(null, quiz(), 'admin', true)
+    fake.store.set(`quizzes/${a.id}`, { ...fake.store.get(`quizzes/${a.id}`)!, attemptCount: 3 })
+    await expect(deleteQuiz(a.id, 'admin')).rejects.toThrow('can only be archived')
+    expect(fake.store.has(`quizzes/${a.id}/versions/1`)).toBe(true)
+  })
+})
