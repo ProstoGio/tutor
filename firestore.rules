@@ -1,0 +1,13 @@
+rules_version = '2';
+
+// Tutor reads and writes Firestore only from its server (Firebase Admin SDK), which these rules
+// do not affect. Nothing is readable or writable from a browser, even with the public web API key.
+// Because the Admin SDK bypasses rules, every server action checks the user's identity and role itself
+// (src/lib/server/session.ts → requireStudent / requireAdmin).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

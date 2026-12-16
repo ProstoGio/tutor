@@ -1,0 +1,94 @@
+import 'server-only'
+import { cookies } from 'next/headers'
+import { redirect } from 'next/navigation'
+import { connection } from 'next/server'
+import { adminAuth, db, firebaseConfigured } from './firebase'
+import type { StudentProfile } from '../schema'
+import { readStudentProfile } from './students'
+
+export const SESSION_COOKIE = 'tutor_session'
+export const SESSION_DAYS = 7
+
+export interface Session {
+  uid: string
+  email: string
+  emailVerified: boolean
+  isAdmin: boolean
+}
+
+/** The one admin. Compared case-insensitively; set only in server environment variables. */
+export function adminEmail(): string | null {
+  const v = process.env.ADMIN_EMAIL?.trim().toLowerCase()
+  return v || null
+}
+
+/** Admin = the verified owner of ADMIN_EMAIL. Nothing the browser sends can make someone admin. */
+export function isAdminIdentity(email: string | undefined, emailVerified: boolean | undefined): boolean {
+  const admin = adminEmail()
+  return Boolean(admin && email && emailVerified && email.toLowerCase() === admin)
+}
+
+/** The signed-in user, or null. Verifies the cookie (including revocation) on every call. */
+export async function getSession(): Promise<Session | null> {
+  if (!firebaseConfigured()) return null
+  const value = (await cookies()).get(SESSION_COOKIE)?.value
+  if (!value) return null
+  try {
+    const decoded = await (await adminAuth()).verifySessionCookie(value, true)
+    const email = decoded.email ?? ''
+    const emailVerified = decoded.email_verified === true
+    return { uid: decoded.uid, email, emailVerified, isAdmin: isAdminIdentity(email, emailVerified) }
+  } catch {
+    return null
+  }
+}
+
+export class AuthError extends Error {
+  constructor(public readonly reason: 'signed-out' | 'forbidden' | 'no-profile') {
+    super(reason)
+  }
+}
+
+/** For Server Actions and route handlers. */
+export async function requireAdmin(): Promise<Session> {
+  const session = await getSession()
+  if (!session) throw new AuthError('signed-out')
+  if (!session.isAdmin) throw new AuthError('forbidden')
+  return session
+}
+
+export async function requireStudent(): Promise<{ session: Session; profile: StudentProfile }> {
+  const session = await getSession()
+  if (!session) throw new AuthError('signed-out')
+  if (session.isAdmin) throw new AuthError('forbidden')
+  const profile = await readStudentProfile(session.uid)
+  if (!profile) throw new AuthError('no-profile')
+  return { session, profile }
+}
+
+/* ---------- page guards (redirect instead of throwing) ---------- */
+
+export async function studentPage(): Promise<{ session: Session; profile: StudentProfile }> {
+  await connection()
+  if (!firebaseConfigured()) redirect('/setup')
+  const session = await getSession()
+  if (!session) redirect('/login')
+  if (session.isAdmin) redirect('/admin')
+  const profile = await readStudentProfile(session.uid)
+  if (!profile) redirect('/register/finish')
+  return { session, profile }
+}
+
+export async function adminPage(): Promise<Session> {
+  await connection()
+  if (!firebaseConfigured()) redirect('/setup')
+  const session = await getSession()
+  if (!session) redirect('/login')
+  if (!session.isAdmin) redirect('/app')
+  return session
+}
+
+/** Used by the session route: does a student profile exist for this uid? */
+export async function hasStudentProfile(uid: string): Promise<boolean> {
+  return (await db().doc(`users/${uid}`).get()).exists
+}

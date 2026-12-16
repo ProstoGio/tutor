@@ -1,0 +1,195 @@
+/* ============================================================
+   Tutor design tokens — "lab notebook"
+   Green is reserved for activity/correctness so the calendar reads at a glance.
+   ============================================================ */
+
+:root {
+  /* Palette */
+  --paper: #f5f7fa;
+  --paper-raised: #ffffff;
+  --paper-sunk: #eceff4;
+  --ink: #17202f;
+  --graphite: #566173; /* 5.9:1 on paper */
+  --graphite-soft: #7a8496; /* decorative / disabled only */
+  --rule: #d9dee7;
+  --rule-strong: #c3cad6;
+  --grid: #e7ebf1; /* graph-paper lines */
+
+  --prussian: #1f4e8c; /* primary action, links, focus */
+  --prussian-hover: #183f72;
+  --prussian-wash: #e8eef7;
+
+  --amber: #b86e00; /* in progress, timers */
+  --amber-wash: #fbf1e1;
+
+  --act-0: transparent;
+  --act-1: #bfe5c8;
+  --act-2: #5fb97a;
+  --act-3: #237447;
+  --correct: #237447;
+  --correct-wash: #e6f4ea;
+
+  --signal: #b42318; /* incorrect, destructive */
+  --signal-wash: #fdecea;
+  --summer: #e3e7ed;
+
+  /* Type */
+  --font-ui: var(--font-plex), var(--font-georgian), system-ui, sans-serif;
+  --font-serif: var(--font-stix), 'STIX Two Text', Georgia, var(--font-georgian), serif;
+
+  /* Modular scale (Bringhurst's classic sequence) */
+  --t-xs: 0.75rem; /* 12 */
+  --t-sm: 0.875rem; /* 14 */
+  --t-md: 1rem; /* 16 */
+  --t-lg: 1.125rem; /* 18 */
+  --t-xl: 1.3125rem; /* 21 */
+  --t-2xl: 1.5rem; /* 24 */
+  --t-3xl: 2.25rem; /* 36 */
+  --t-4xl: 3rem; /* 48 */
+  --t-5xl: clamp(2.5rem, 1.6rem + 3.6vw, 4.5rem); /* 40 → 72 */
+
+  /* Space (4px base) */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4rem;
+  --s-9: 6rem;
+
+  /* Radius hierarchy: chips → controls → panels */
+  --r-chip: 4px;
+  --r-control: 8px;
+  --r-panel: 12px;
+
+  --shadow-float: 0 1px 2px rgb(23 32 47 / 0.06), 0 8px 24px -8px rgb(23 32 47 / 0.18);
+  --shadow-modal: 0 24px 64px -16px rgb(23 32 47 / 0.35);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+
+  --sidebar-w: 15rem;
+  --content-max: 72rem;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--t-md);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--prussian);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  color: var(--prussian-hover);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--prussian);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--prussian-wash);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.serif {
+  font-family: var(--font-serif);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--s-4);
+  top: -3rem;
+  z-index: 100;
+  padding: var(--s-2) var(--s-4);
+  background: var(--ink);
+  color: #fff;
+  border-radius: var(--r-control);
+}
+
+.skip-link:focus {
+  top: var(--s-4);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

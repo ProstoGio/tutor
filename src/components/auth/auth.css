@@ -1,0 +1,105 @@
+.auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+  min-height: 100dvh;
+}
+
+.auth__main {
+  display: flex;
+  flex-direction: column;
+  padding: var(--s-5);
+}
+
+.auth__top {
+  margin-bottom: var(--s-6);
+}
+
+.auth__card {
+  width: 100%;
+  max-width: 28rem;
+  margin: auto;
+  padding-bottom: var(--s-7);
+}
+
+.auth__card--wide {
+  max-width: 36rem;
+}
+
+.auth__title {
+  font-family: var(--font-serif);
+  font-size: var(--t-3xl);
+  letter-spacing: -0.01em;
+}
+
+.auth__intro {
+  margin-top: var(--s-2);
+  color: var(--graphite);
+}
+
+.auth__form {
+  display: grid;
+  gap: var(--s-4);
+  margin-top: var(--s-6);
+}
+
+.auth__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-4);
+}
+
+@media (max-width: 520px) {
+  .auth__row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.auth__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-top: var(--s-5);
+  font-size: var(--t-sm);
+  color: var(--graphite);
+}
+
+.auth__aside {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 24px 24px,
+    var(--paper-raised);
+  border-left: 1px solid var(--rule);
+}
+
+.auth__formula {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  gap: var(--s-6);
+  padding: var(--s-7);
+  color: var(--ink);
+}
+
+.auth__formula p {
+  font-size: var(--t-3xl);
+  font-style: italic;
+}
+
+.auth__formula p:nth-child(even) {
+  justify-self: end;
+  color: var(--prussian);
+}
+
+@media (max-width: 860px) {
+  .auth {
+    grid-template-columns: 1fr;
+  }
+
+  .auth__aside {
+    display: none;
+  }
+}

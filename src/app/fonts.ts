@@ -1,0 +1,26 @@
+import { IBM_Plex_Sans, Noto_Sans_Georgian, STIX_Two_Text } from 'next/font/google'
+
+/* STIX Two Text — the serif physics journals typeset in; used for headlines and question text,
+   where formulas, Greek letters and sub/superscripts must look right.
+   IBM Plex Sans — the interface face. Noto Sans Georgian — fallback for Georgian topic names. */
+
+export const stix = STIX_Two_Text({
+  subsets: ['latin', 'greek'],
+  variable: '--font-stix',
+  display: 'swap',
+})
+
+export const plex = IBM_Plex_Sans({
+  subsets: ['latin', 'greek'],
+  weight: ['400', '500', '600'],
+  variable: '--font-plex',
+  display: 'swap',
+})
+
+export const georgian = Noto_Sans_Georgian({
+  subsets: ['georgian'],
+  weight: ['400', '600'],
+  variable: '--font-georgian',
+  display: 'swap',
+  preload: false,
+})

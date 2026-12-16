@@ -1,0 +1,224 @@
+/* Shared types and validation. The browser uses these for instant feedback; the server re-validates
+   with the same schemas and never trusts anything else the browser sends. */
+
+import { z } from 'zod'
+import { GRADES, isSchoolYearId, isValidMonthDay, type Grade, type StudentStatus } from './school-year'
+
+export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string; field?: string }
+
+const trimmed = (max: number) => z.string().trim().max(max)
+const gradeSchema = z.number().int().refine((g): g is Grade => (GRADES as readonly number[]).includes(g), 'Choose a grade from 7 to 12')
+
+/* ---------- registration ---------- */
+
+/** Accepts Georgian numbers (+995 5XX XXX XXX or 5XX XXX XXX) and other international numbers. */
+const phoneSchema = z
+  .string()
+  .trim()
+  .transform((s) => s.replace(/[\s\-().]/g, ''))
+  .refine((s) => /^\+?\d{9,15}$/.test(s), 'Enter a phone number, for example +995 555 12 34 56')
+
+const dobSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your date of birth')
+  .refine((s) => {
+    const d = new Date(`${s}T00:00:00Z`)
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) return false
+    const age = (Date.now() - d.getTime()) / (365.25 * 86_400_000)
+    return age >= 8 && age <= 100
+  }, 'Enter a real date of birth')
+
+export const profileFieldsSchema = z.object({
+  name: trimmed(60).min(1, 'Enter your name'),
+  surname: trimmed(60).min(1, 'Enter your surname'),
+  grade: gradeSchema,
+  dateOfBirth: dobSchema,
+  phone: phoneSchema,
+})
+
+export const passwordSchema = z
+  .string()
+  .min(8, 'Use at least 8 characters')
+  .max(128, 'Use at most 128 characters')
+  .refine((p) => /[a-zA-Z]/.test(p) && /\d/.test(p), 'Use at least one letter and one number')
+
+export const registerFormSchema = profileFieldsSchema.extend({
+  email: z.email('Enter a valid email address').trim().toLowerCase().max(254),
+  password: passwordSchema,
+})
+export type RegisterForm = z.input<typeof registerFormSchema>
+export type ProfileFields = z.output<typeof profileFieldsSchema>
+
+/* ---------- users ---------- */
+
+export interface StudentProfile {
+  uid: string
+  email: string
+  name: string
+  surname: string
+  grade: Grade
+  status: StudentStatus
+  /** First school year on Tutor; the year switcher starts here. */
+  joinedYearId: string
+  currentYearId: string
+  createdAt: string
+}
+
+/* ---------- topics ---------- */
+
+export const topicInputSchema = z.object({
+  id: z.string().optional(),
+  name: trimmed(80).min(1, 'Enter a topic name'),
+  grades: z.array(gradeSchema).min(1, 'Choose at least one grade'),
+})
+
+export const subtopicInputSchema = z.object({
+  id: z.string().optional(),
+  topicId: z.string().min(1),
+  name: trimmed(80).min(1, 'Enter a subtopic name'),
+  grades: z.array(gradeSchema).min(1, 'Choose at least one grade'),
+})
+
+export interface Topic {
+  id: string
+  name: string
+  grades: Grade[]
+  order: number
+  archived: boolean
+}
+
+export interface Subtopic extends Topic {
+  topicId: string
+}
+
+/* ---------- questions ---------- */
+
+const optionSchema = z.object({
+  id: z.string().min(1).max(40),
+  text: trimmed(500).min(1, 'Option text is empty'),
+  correct: z.boolean(),
+})
+
+const base = {
+  id: z.string().min(1).max(40),
+  prompt: trimmed(4000).min(1, 'Write the question'),
+  points: z.number().int().min(1).max(100).default(1),
+}
+
+export const questionSchema = z.discriminatedUnion('type', [
+  z
+    .object({ ...base, type: z.literal('single'), options: z.array(optionSchema).min(2, 'Add at least two options').max(12) })
+    .refine((q) => q.options.filter((o) => o.correct).length === 1, { message: 'Mark exactly one correct option', path: ['options'] }),
+  z
+    .object({ ...base, type: z.literal('multiple'), options: z.array(optionSchema).min(2, 'Add at least two options').max(12) })
+    .refine((q) => q.options.some((o) => o.correct), { message: 'Mark at least one correct option', path: ['options'] }),
+  z.object({
+    ...base,
+    type: z.literal('short'),
+    accepted: z.array(trimmed(200).min(1)).min(1, 'Add at least one accepted answer').max(20),
+    numeric: z.boolean().default(false),
+    tolerance: z
+      .object({ abs: z.number().min(0).optional(), rel: z.number().min(0).max(1).optional() })
+      .optional(),
+  }),
+  z.object({
+    ...base,
+    type: z.literal('long'),
+    /** Shown to the admin when reviewing; never to students before submission. */
+    guidance: trimmed(4000).default(''),
+  }),
+])
+
+export type Question = z.output<typeof questionSchema>
+export type QuestionType = Question['type']
+
+export type AnswerValue = string | string[]
+
+export const answerValueSchema = z.union([z.string().max(10_000), z.array(z.string().max(40)).max(12)])
+
+export type QuestionStatus = 'correct' | 'incorrect' | 'unanswered' | 'pending'
+export interface QuestionResult {
+  status: QuestionStatus
+  awarded: number
+  possible: number
+  /** Set when an admin reviews a long answer. */
+  feedback?: string
+}
+
+/** What a student sees while attempting: no answer keys, no guidance. */
+export type PublicQuestion =
+  | { id: string; type: 'single' | 'multiple'; prompt: string; points: number; options: { id: string; text: string }[] }
+  | { id: string; type: 'short'; prompt: string; points: number; numeric: boolean }
+  | { id: string; type: 'long'; prompt: string; points: number }
+
+export function toPublicQuestion(q: Question): PublicQuestion {
+  switch (q.type) {
+    case 'single':
+    case 'multiple':
+      return { id: q.id, type: q.type, prompt: q.prompt, points: q.points, options: q.options.map(({ id, text }) => ({ id, text })) }
+    case 'short':
+      return { id: q.id, type: 'short', prompt: q.prompt, points: q.points, numeric: q.numeric }
+    case 'long':
+      return { id: q.id, type: 'long', prompt: q.prompt, points: q.points }
+  }
+}
+
+/* ---------- quizzes ---------- */
+
+export const quizInputSchema = z.object({
+  id: z.string().optional(),
+  /** Optional: when empty the next free number is assigned. Numbers are unique across all grades. */
+  number: z.number().int().min(1).max(100_000).optional(),
+  grade: gradeSchema,
+  topicId: z.string().min(1, 'Choose a main topic'),
+  subtopicIds: z.array(z.string().min(1)).min(1, 'Choose at least one subtopic').max(30),
+  durationMin: z.number().int().min(1, 'At least 1 minute').max(600, 'At most 600 minutes'),
+  questions: z.array(questionSchema).min(1, 'Add at least one question').max(100),
+  publish: z.boolean(),
+})
+export type QuizInput = z.input<typeof quizInputSchema>
+
+export type QuizStatus = 'draft' | 'published' | 'archived'
+
+export interface QuizSummary {
+  id: string
+  number: number
+  grade: Grade
+  topicId: string
+  topicName: string
+  subtopicIds: string[]
+  subtopicNames: string[]
+  durationMin: number
+  questionCount: number
+  totalPoints: number
+  status: QuizStatus
+  version: number
+  updatedAt: string
+}
+
+/* ---------- settings ---------- */
+
+export const calendarSettingsSchema = z
+  .object({
+    summerStart: z.string().refine(isValidMonthDay, 'Use MM-DD'),
+    summerEnd: z.string().refine(isValidMonthDay, 'Use MM-DD'),
+    semesterTwoStart: z.string().refine(isValidMonthDay, 'Use MM-DD'),
+  })
+  .refine((s) => s.summerStart !== s.summerEnd, { message: 'Summer must span more than one day', path: ['summerEnd'] })
+
+export const schoolYearIdSchema = z.string().refine(isSchoolYearId, 'Invalid school year')
+
+/* ---------- admin: private student info ---------- */
+
+export const scheduleSlotSchema = z.object({
+  weekday: z.number().int().min(0).max(6),
+  start: z.string().regex(/^\d{2}:\d{2}$/),
+  end: z.string().regex(/^\d{2}:\d{2}$/),
+})
+
+export const privateInfoSchema = z.object({
+  notes: trimmed(5000).default(''),
+  startedWithTutorOn: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]).default(''),
+  schedule: z.array(scheduleSlotSchema).max(14).default([]),
+})
+export type PrivateInfo = z.output<typeof privateInfoSchema>
