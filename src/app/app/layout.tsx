@@ -8,7 +8,10 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   const { profile } = await studentPage()
   return (
     <>
-      <AppHeader home="/app" items={[{ href: '/app', label: 'Profile' }]} person={`${profile.name} ${profile.surname}`} />
+      <AppHeader home="/app" items={[
+          { href: '/app', label: 'Profile' },
+          { href: '/app/quizzes', label: 'Quizzes' },
+        ]} person={`${profile.name} ${profile.surname}`} />
       {children}
     </>
   )

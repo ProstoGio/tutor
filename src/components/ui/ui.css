@@ -734,3 +734,15 @@
   display: grid;
   gap: var(--s-2);
 }
+
+.skel-quizzes {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: var(--s-5);
+}
+
+@media (max-width: 860px) {
+  .skel-quizzes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

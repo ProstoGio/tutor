@@ -1,0 +1,105 @@
+import 'server-only'
+import { Timestamp } from 'firebase-admin/firestore'
+import { db } from './firebase'
+import type { QuizListItem, QuizState, TopicOption } from '../quizzes'
+import type { Grade } from '../school-year'
+
+/* Student-side quiz reads. Grade visibility is enforced HERE, in the Firestore query: a student's
+   page never receives a quiz of another grade, whatever the browser asks for.
+
+   quizzes/{quizId}               { number, grade, topicId, subtopicIds[], durationMin, status,
+                                    questionCount, totalPoints, topicName?, subtopicNames? }
+   users/{uid}/quizStatus/{quizId} { state: "in_progress" | "completed", attemptId, deadline?, scorePct? } */
+
+interface NamedDoc {
+  id: string
+  name: string
+  grades: number[]
+  order: number
+  archived: boolean
+  topicId?: string
+}
+
+function named(doc: FirebaseFirestore.QueryDocumentSnapshot): NamedDoc {
+  const d = doc.data()
+  return {
+    id: doc.id,
+    name: typeof d.name === 'string' ? d.name : doc.id,
+    grades: Array.isArray(d.grades) ? d.grades : [],
+    order: typeof d.order === 'number' ? d.order : 0,
+    archived: d.archived === true,
+    topicId: typeof d.topicId === 'string' ? d.topicId : undefined,
+  }
+}
+
+const iso = (v: unknown) => (v instanceof Timestamp ? v.toDate().toISOString() : typeof v === 'string' ? v : null)
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+
+export interface Quizset {
+  quizzes: QuizListItem[]
+  topics: TopicOption[]
+}
+
+export async function readQuizset(uid: string, grade: Grade): Promise<Quizset> {
+  const [quizSnap, statusSnap, topicSnap, subSnap] = await Promise.all([
+    db().collection('quizzes').where('grade', '==', grade).where('status', '==', 'published').get(),
+    db().collection(`users/${uid}/quizStatus`).get(),
+    db().collection('topics').get(),
+    db().collection('subtopics').get(),
+  ])
+
+  const topics = new Map(topicSnap.docs.map((d) => [d.id, named(d)]))
+  const subtopics = new Map(subSnap.docs.map((d) => [d.id, named(d)]))
+  const status = new Map(statusSnap.docs.map((d) => [d.id, d.data()]))
+
+  const quizzes: QuizListItem[] = quizSnap.docs.flatMap((doc) => {
+    const q = doc.data()
+    // Belt and braces: the query already filters, but never let another grade through.
+    if (q.grade !== grade || q.status !== 'published' || typeof q.number !== 'number') return []
+    const subtopicIds = strings(q.subtopicIds)
+    const storedSubNames = strings(q.subtopicNames)
+    const s = status.get(doc.id)
+    const state: QuizState = s?.state === 'completed' ? 'completed' : s?.state === 'in_progress' ? 'in-progress' : 'not-started'
+    return [
+      {
+        id: doc.id,
+        number: q.number,
+        topicId: String(q.topicId ?? ''),
+        topicName: topics.get(q.topicId)?.name ?? (typeof q.topicName === 'string' ? q.topicName : 'Topic'),
+        subtopicIds,
+        subtopicNames: subtopicIds.map((id, i) => subtopics.get(id)?.name ?? storedSubNames[i] ?? id),
+        durationMin: typeof q.durationMin === 'number' ? q.durationMin : 0,
+        questionCount: typeof q.questionCount === 'number' ? q.questionCount : 0,
+        totalPoints: typeof q.totalPoints === 'number' ? q.totalPoints : 0,
+        state,
+        deadline: state === 'in-progress' ? iso(s?.deadline) : null,
+        scorePct: state === 'completed' && typeof s?.scorePct === 'number' ? s.scorePct : null,
+      },
+    ]
+  })
+
+  // Filter options: the grade's topics (even with no quizzes yet), plus any topic a visible quiz uses.
+  const usedTopics = new Set(quizzes.map((q) => q.topicId))
+  const usedSubs = new Set(quizzes.flatMap((q) => q.subtopicIds))
+  const options: TopicOption[] = [...topics.values()]
+    .filter((t) => usedTopics.has(t.id) || (!t.archived && t.grades.includes(grade)))
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      subtopics: [...subtopics.values()]
+        .filter((s) => s.topicId === t.id && (usedSubs.has(s.id) || (!s.archived && s.grades.includes(grade))))
+        .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+        .map((s) => ({ id: s.id, name: s.name })),
+    }))
+
+  return { quizzes, topics: options }
+}
+
+/** One quiz, only if it is published and of this grade. Used by the start/attempt route. */
+export async function readQuizForGrade(quizId: string, grade: Grade): Promise<FirebaseFirestore.DocumentData | null> {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(quizId)) return null
+  const snap = await db().doc(`quizzes/${quizId}`).get()
+  const q = snap.data()
+  return q && q.grade === grade && q.status === 'published' ? q : null
+}
