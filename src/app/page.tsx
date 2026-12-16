@@ -1,8 +1,11 @@
-import { BookOpenCheck, CalendarDays, ChartNoAxesColumn, Filter, History, ListChecks, Lock, NotebookPen, RotateCcw, Ruler, SunMedium } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { Logo } from '@/components/brand'
+import { FeatureTabs } from '@/components/landing/FeatureTabs'
+import { HeroFade, HeroHeadline, HeroTilt } from '@/components/landing/HeroIntro'
 import { HeroPlot } from '@/components/landing/HeroPlot'
-import { CalendarPreview, QuizPreview, StatsPreview } from '@/components/landing/Previews'
+import { GlowCard } from '@/components/motion/GlowCard'
+import { Reveal, RevealGroup, RevealItem } from '@/components/motion/Reveal'
 import { ButtonLink } from '@/components/ui/Button'
 import './landing.css'
 
@@ -21,27 +24,11 @@ const steps = [
   },
 ]
 
-const studentFeatures = [
-  { icon: CalendarDays, title: 'A calendar for the whole school year', body: 'Every day you practise turns green. Switch between school years to compare.' },
-  { icon: ChartNoAxesColumn, title: 'Statistics that follow the year you pick', body: 'Average and best score, correct answers and time spent, worked out from your real attempts.' },
-  { icon: Filter, title: 'Quizzes sorted by topic', body: 'Pick a topic, then as many subtopics as you like: kinematics, optics, capacitors…' },
-  { icon: History, title: 'Every attempt kept for review', body: 'Open a finished quiz to see your answers next to the correct ones.' },
-]
-
-const tutorFeatures = [
-  { icon: NotebookPen, title: 'Build a quiz like a form', body: 'Single and multiple choice, short answers and written explanations.' },
-  { icon: Ruler, title: 'Numeric answers with tolerance', body: '9.8, 9,81 and 9.8 m/s² can all count as right. You decide how close is close enough.' },
-  { icon: Lock, title: 'Private notes on each student', body: 'Schedules, start dates and notes that only you can see.' },
-  { icon: RotateCcw, title: 'Resets that keep history', body: 'Let a student retake a quiz without losing their earlier attempt.' },
-  { icon: SunMedium, title: 'School years handled for you', body: 'Grades move up on 1 September (Tbilisi time), and summer is greyed out on every calendar.' },
-  { icon: ListChecks, title: 'Requests in one place', body: 'Students moving into 12th grade ask first; you confirm.' },
-]
-
 export default function LandingPage() {
   return (
     <>
       <header className="site-header">
-        <div className="site-header__inner">
+        <div className="container site-header__inner">
           <Logo />
           <nav aria-label="Main" className="site-nav">
             <a href="#how">How it works</a>
@@ -60,115 +47,99 @@ export default function LandingPage() {
 
       <main id="main">
         <section className="hero" aria-labelledby="hero-title">
-          <div className="hero__text">
-            <h1 id="hero-title" className="hero__title">
-              Physics practice that shows its work.
-            </h1>
-            <p className="hero__lede">
-              Your tutor publishes quizzes for your grade. You solve them when it suits you, get marked the moment you submit, and watch a
-              year of practice fill in, day by day.
-            </p>
-            <div className="hero__actions">
-              <ButtonLink href="/register" variant="primary" size="lg">
-                Create a student account
-              </ButtonLink>
-              <ButtonLink href="/login" size="lg">
-                Sign in
-              </ButtonLink>
+          <div className="hero__ambient" aria-hidden="true" />
+          <div className="container hero__grid">
+            <div className="hero__text">
+              <HeroHeadline id="hero-title" lines={['Physics practice', 'that shows its work.']} />
+              <HeroFade delay={0.32}>
+                <p className="hero__lede">
+                  Your tutor publishes quizzes for your grade. You solve them when it suits you, get marked the moment you submit, and watch
+                  a year of practice fill in, day by day.
+                </p>
+              </HeroFade>
+              <HeroFade delay={0.42} className="hero__actions">
+                <ButtonLink href="/register" variant="primary" size="lg" icon={null}>
+                  Create a student account <ArrowRight size={18} aria-hidden="true" className="btn__arrow" />
+                </ButtonLink>
+                <ButtonLink href="/login" size="lg">
+                  Sign in
+                </ButtonLink>
+              </HeroFade>
+              <HeroFade delay={0.5}>
+                <p className="hero__note">For students in grades 7–12 working with their physics tutor.</p>
+              </HeroFade>
             </div>
-            <p className="hero__note">For students in grades 7–12 working with their physics tutor.</p>
-          </div>
-          <div className="hero__visual">
-            <HeroPlot />
+            <HeroTilt>
+              <HeroPlot />
+            </HeroTilt>
           </div>
         </section>
 
         <section id="how" className="section" aria-labelledby="how-title">
-          <h2 id="how-title" className="section__title">
-            How Tutor works
-          </h2>
-          <ol className="steps">
-            {steps.map((s, i) => (
-              <li key={s.title} className="step">
-                <span className="step__n num" aria-hidden="true">
-                  {i + 1}
-                </span>
-                <h3 className="step__title">{s.title}</h3>
-                <p>{s.body}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="section section--sunk" aria-labelledby="preview-title">
-          <div className="section__inner">
-            <h2 id="preview-title" className="section__title">
-              What you see after signing in
-            </h2>
-            <p className="section__lede">These are examples. Your own profile fills in from the quizzes you actually complete.</p>
-            <div className="previews">
-              <CalendarPreview />
-              <StatsPreview />
-              <QuizPreview />
-            </div>
+          <div className="container">
+            <Reveal className="section-head">
+              <h2 id="how-title" className="section-head__title">
+                How Tutor works
+              </h2>
+              <p className="section-head__lede">Three steps, from a new quiz to progress you can see on your profile.</p>
+            </Reveal>
+            <RevealGroup as="ol" className="steps">
+              {steps.map((s, i) => (
+                <RevealItem as="li" key={s.title} className="steps__item">
+                  <GlowCard className="step-card">
+                    <span className="step-card__n num" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <h3 className="step-card__title">{s.title}</h3>
+                    <p className="step-card__body">{s.body}</p>
+                  </GlowCard>
+                </RevealItem>
+              ))}
+            </RevealGroup>
           </div>
         </section>
 
-        <section id="features" className="section" aria-labelledby="features-title">
-          <h2 id="features-title" className="section__title">
-            Made for one tutor and their students
-          </h2>
-          <div className="feature-cols">
-            <div>
-              <h3 className="feature-cols__head">
-                <BookOpenCheck size={20} aria-hidden="true" /> For students
-              </h3>
-              <ul className="features">
-                {studentFeatures.map((f) => (
-                  <li key={f.title} className="feature">
-                    <f.icon size={20} aria-hidden="true" className="feature__icon" />
-                    <div>
-                      <h4>{f.title}</h4>
-                      <p>{f.body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <h3 className="feature-cols__head">
-                <NotebookPen size={20} aria-hidden="true" /> For your tutor
-              </h3>
-              <ul className="features">
-                {tutorFeatures.map((f) => (
-                  <li key={f.title} className="feature">
-                    <f.icon size={20} aria-hidden="true" className="feature__icon" />
-                    <div>
-                      <h4>{f.title}</h4>
-                      <p>{f.body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
+        <section id="features" className="section section--tint" aria-labelledby="features-title">
+          <div className="container">
+            <Reveal className="section-head">
+              <h2 id="features-title" className="section-head__title">
+                Made for one tutor and their students
+              </h2>
+              <p className="section-head__lede">Everything a student needs to practise, and everything a tutor needs to keep track.</p>
+            </Reveal>
+            <Reveal>
+              <FeatureTabs />
+            </Reveal>
           </div>
         </section>
 
-        <section className="cta-band" aria-labelledby="cta-title">
-          <h2 id="cta-title" className="cta-band__title">
-            Ready for your first quiz?
-          </h2>
-          <p>Create your account with your grade, and the quizzes for it are waiting.</p>
-          <ButtonLink href="/register" variant="primary" size="lg">
-            Create a student account
-          </ButtonLink>
+        <section className="section" aria-labelledby="cta-title">
+          <div className="container">
+            <Reveal className="cta-band">
+              <div className="cta-band__glow" aria-hidden="true" />
+              <h2 id="cta-title" className="cta-band__title">
+                Ready for your first quiz?
+              </h2>
+              <p className="cta-band__text">Create your account with your grade, and the quizzes for it are waiting.</p>
+              <div className="cta-band__actions">
+                <ButtonLink href="/register" variant="primary" size="lg">
+                  Create a student account <ArrowRight size={18} aria-hidden="true" className="btn__arrow" />
+                </ButtonLink>
+                <ButtonLink href="/login" size="lg" className="btn--glass-dark">
+                  Sign in
+                </ButtonLink>
+              </div>
+            </Reveal>
+          </div>
         </section>
       </main>
 
       <footer className="site-footer">
-        <div className="site-footer__inner">
-          <Logo />
-          <p>Physics quizzes and progress tracking for a tutor and their students.</p>
+        <div className="container site-footer__inner">
+          <div className="site-footer__brand">
+            <Logo />
+            <p>Physics quizzes and progress tracking for a tutor and their students.</p>
+          </div>
           <nav aria-label="Footer" className="site-footer__nav">
             <Link href="/login">Sign in</Link>
             <Link href="/register">Create account</Link>

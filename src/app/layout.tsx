@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
-import { ToastProvider } from '@/components/ui/Toast'
+import { Providers } from '@/components/Providers'
 import { georgian, plex, stix } from './fonts'
 import './globals.css'
 import '@/components/ui/ui.css'
@@ -28,7 +28,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a href="#main" className="skip-link">
           Skip to content
         </a>
-        <ToastProvider>{children}</ToastProvider>
+        <Providers>{children}</Providers>
       </body>
     </html>
   )
