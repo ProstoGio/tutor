@@ -1,0 +1,73 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { ArrowLeft, Cake, Mail, Phone } from 'lucide-react'
+import { ProfileView } from '@/components/profile/ProfileView'
+import { formatDayShort } from '@/lib/activity'
+import { currentSchoolYear, pickYear, profileYears, tbilisiDay } from '@/lib/school-year'
+import { readCalendarSettings, readProfileYear } from '@/lib/server/profile'
+import { adminPage } from '@/lib/server/session'
+import { readContact, readStudentProfile } from '@/lib/server/students'
+import '@/components/profile/profile.css'
+
+export const metadata: Metadata = { title: 'Student' }
+
+/* The tutor's view of one student: the same activity centre the student sees, plus private
+   contact details that only the admin can read. */
+export default async function AdminStudentPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ uid: string }>
+  searchParams: Promise<{ year?: string | string[] }>
+}) {
+  await adminPage()
+  const { uid } = await params
+  if (!/^[A-Za-z0-9]{1,128}$/.test(uid)) notFound()
+  const profile = await readStudentProfile(uid)
+  if (!profile) notFound()
+
+  const now = new Date()
+  const current = currentSchoolYear(now)
+  const years = profileYears(profile.joinedYearId, current)
+  const yearId = pickYear(years, (await searchParams).year, current)
+  const [settings, year, contact] = await Promise.all([readCalendarSettings(), readProfileYear(uid, yearId), readContact(uid)])
+
+  return (
+    <main id="main" className="app-main">
+      <div className="container">
+        <Link href="/admin/students" className="admin-link admin-back">
+          <ArrowLeft size={16} aria-hidden="true" /> All students
+        </Link>
+      </div>
+      <ProfileView
+        viewer="admin"
+        person={{ name: profile.name, surname: profile.surname, email: profile.email, grade: profile.grade }}
+        years={years}
+        yearId={yearId}
+        yearGrade={year.grade}
+        isCurrentYear={yearId === current}
+        settings={settings}
+        today={tbilisiDay(now)}
+        activity={year.activity}
+        aside={
+          <section className="contact" aria-label="Private contact details">
+            <p className="contact__title">Private, only you can see this</p>
+            <ul className="contact__list">
+              <li>
+                <Mail size={16} aria-hidden="true" /> <a href={`mailto:${profile.email}`}>{profile.email}</a>
+              </li>
+              <li>
+                <Phone size={16} aria-hidden="true" />{' '}
+                {contact?.phone ? <a href={`tel:${contact.phone.replace(/\s/g, '')}`}>{contact.phone}</a> : 'No phone saved'}
+              </li>
+              <li>
+                <Cake size={16} aria-hidden="true" /> {contact?.dateOfBirth ? `Born ${formatDayShort(contact.dateOfBirth)} ${contact.dateOfBirth.slice(0, 4)}` : 'No date of birth saved'}
+              </li>
+            </ul>
+          </section>
+        }
+      />
+    </main>
+  )
+}

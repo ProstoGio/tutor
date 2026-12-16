@@ -87,7 +87,7 @@ function Tile({ label, value, note }: { label: string; value: ReactNode; note?: 
 }
 
 /** LeetCode-style statistics for the selected school year, computed from the activity records. */
-export function StatsPanel({ s, yearLabel }: { s: YearSummary; yearLabel: string }) {
+export function StatsPanel({ s, yearLabel, viewer = 'self' }: { s: YearSummary; yearLabel: string; viewer?: 'self' | 'admin' }) {
   const answered = s.correct + s.incorrect + s.pending + s.unanswered
   const slices: Slice[] = [
     { key: 'correct', label: 'Correct', value: s.correct, color: 'var(--correct)', icon: <CircleCheck size={16} /> },
@@ -149,7 +149,11 @@ export function StatsPanel({ s, yearLabel }: { s: YearSummary; yearLabel: string
           />
           <Tile label="Longest streak" value={plural(s.longestStreak, 'day')} note={plural(s.activeDays, 'active day')} />
         </dl>
-        <p className="stats__foot">Rating is the total points you earned this school year. Each question is worth the points your tutor set.</p>
+        <p className="stats__foot">
+          {viewer === 'self'
+            ? 'Rating is the total points you earned this school year. Each question is worth the points your tutor set.'
+            : 'Rating is the total points earned this school year, using the points you set per question.'}
+        </p>
       </GlowCard>
 
       <GlowCard className="stats__card">
@@ -177,7 +181,7 @@ export function StatsPanel({ s, yearLabel }: { s: YearSummary; yearLabel: string
       <GlowCard className="stats__card">
         <h3 className="stats__title">Topics</h3>
         {s.topics.length === 0 ? (
-          <p className="stats__empty">Topics you practise appear here, with how often and how well.</p>
+          <p className="stats__empty">{viewer === 'self' ? 'Topics you practise' : 'Topics practised'} appear here, with how often and how well.</p>
         ) : (
           <ul className="topics">
             {s.topics.slice(0, 6).map((t) => (

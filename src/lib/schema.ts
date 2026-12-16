@@ -43,7 +43,8 @@ export const passwordSchema = z
   .refine((p) => /[a-zA-Z]/.test(p) && /\d/.test(p), 'Use at least one letter and one number')
 
 export const registerFormSchema = profileFieldsSchema.extend({
-  email: z.email('Enter a valid email address').trim().toLowerCase().max(254),
+  // Trim before validating: phone keyboards often append a space after autocomplete.
+  email: z.string().trim().toLowerCase().max(254, 'Use at most 254 characters').pipe(z.email('Enter a valid email address')),
   password: passwordSchema,
 })
 export type RegisterForm = z.input<typeof registerFormSchema>
@@ -198,6 +199,8 @@ export interface QuizSummary {
 
 /* ---------- settings ---------- */
 
+const isSummer2 = (md: string, a: string, b: string) => (a <= b ? md >= a && md <= b : md >= a || md <= b)
+
 export const calendarSettingsSchema = z
   .object({
     summerStart: z.string().refine(isValidMonthDay, 'Use MM-DD'),
@@ -205,6 +208,16 @@ export const calendarSettingsSchema = z
     semesterTwoStart: z.string().refine(isValidMonthDay, 'Use MM-DD'),
   })
   .refine((s) => s.summerStart !== s.summerEnd, { message: 'Summer must span more than one day', path: ['summerEnd'] })
+  // Semester two must start inside the school year's teaching months (October to June); a start in
+  // July–September would leave one semester empty.
+  .refine((s) => !['07', '08', '09'].includes(s.semesterTwoStart.slice(0, 2)), {
+    message: 'Semester two must start between October and June',
+    path: ['semesterTwoStart'],
+  })
+  .refine((s) => !isSummer2(s.semesterTwoStart, s.summerStart, s.summerEnd), {
+    message: 'Semester two can’t start during the summer break',
+    path: ['semesterTwoStart'],
+  })
 
 export const schoolYearIdSchema = z.string().refine(isSchoolYearId, 'Invalid school year')
 

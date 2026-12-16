@@ -254,6 +254,12 @@ export function formatDayShort(day: DayKey): string {
   return `${d} ${MONTHS[m - 1]}`
 }
 
+/** "06-15" → "15 Jun". */
+export function formatMonthDay(md: string): string {
+  const [m, d] = md.split('-').map(Number)
+  return `${d} ${MONTHS[m - 1]}`
+}
+
 export function formatDuration(sec: number): string {
   const s = Math.max(0, Math.round(sec))
   const h = Math.floor(s / 3600)

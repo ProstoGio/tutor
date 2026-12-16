@@ -1,22 +1,14 @@
 import { Skeleton } from '@/components/ui/State'
 
+/* Shown instantly while an admin page loads; the header stays because it belongs to the layout. */
 export default function Loading() {
   return (
-    <main id="main" className="page-skeleton" aria-busy="true" aria-label="Loading the admin page…">
-      <div className="page-skeleton__bar">
-        <Skeleton width="6.5rem" height="1.75rem" />
-        <Skeleton width="6rem" height="2.75rem" />
-      </div>
-      <Skeleton width="10rem" height="2.5rem" />
-      <div style={{ height: 'var(--s-2)' }} />
-      <Skeleton width="16rem" height="1rem" />
-      <div className="page-skeleton__row">
-        {[0, 1].map((i) => (
-          <div key={i} style={{ display: 'grid', gap: 'var(--s-2)' }}>
-            <Skeleton width="9rem" height="1rem" />
-            <Skeleton width="4rem" height="2.25rem" />
-          </div>
-        ))}
+    <main id="main" className="app-main" aria-busy="true" aria-label="Loading…">
+      <div className="container skel-profile">
+        <Skeleton width="12rem" height="2.5rem" />
+        <Skeleton width="20rem" height="1rem" />
+        <Skeleton width="100%" height="8rem" />
+        <Skeleton width="100%" height="16rem" />
       </div>
     </main>
   )

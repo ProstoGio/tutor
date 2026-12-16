@@ -62,11 +62,13 @@ export function ActivityList({
   day,
   onClearDay,
   yearLabel,
+  viewer = 'self',
 }: {
   items: ActivityItem[]
   day: DayKey | null
   onClearDay: () => void
   yearLabel: string
+  viewer?: 'self' | 'admin'
 }) {
   const [expanded, setExpanded] = useState(false)
   const list = day ? items.filter((i) => i.day === day) : items
@@ -93,7 +95,11 @@ export function ActivityList({
       {list.length === 0 ? (
         <div className="act__empty">
           <p className="act__empty-title">No quizzes finished in {yearLabel}</p>
-          <p>Each quiz you finish shows up here with its score, and turns that day green on the calendar.</p>
+          <p>
+            {viewer === 'self'
+              ? 'Each quiz you finish shows up here with its score, and turns that day green on the calendar.'
+              : 'Quizzes this student finishes show up here with their scores.'}
+          </p>
         </div>
       ) : (
         <ul className="act__list">

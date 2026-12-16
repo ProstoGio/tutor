@@ -1,6 +1,6 @@
 'use client'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState, useTransition } from 'react'
+import { useMemo, useState, useTransition, type ReactNode } from 'react'
 import { buildCalendar, countsByDay, plural, summarizeYear, type ActivityItem } from '@/lib/activity'
 import { schoolYearLabel, type CalendarSettings, type DayKey, type SchoolYearId } from '@/lib/school-year'
 import { StudentAvatar } from '../brand'
@@ -21,13 +21,17 @@ export interface ProfileViewProps {
   settings: CalendarSettings
   today: DayKey
   activity: ActivityItem[]
+  /** Who is looking: the student themself, or the tutor (admin) viewing a student. Changes wording only. */
+  viewer?: 'self' | 'admin'
+  /** Extra panel beside the identity row (the admin's private contact card). */
+  aside?: ReactNode
 }
 
 /** The student activity centre: who, the year's calendar, its quizzes and its statistics.
  *  The year comes from the URL (?year=), so switching re-reads that year on the server;
  *  picking a day only filters what is already here. */
 export function ProfileView(props: ProfileViewProps) {
-  const { person, years, yearId, yearGrade, isCurrentYear, settings, today, activity } = props
+  const { person, years, yearId, yearGrade, isCurrentYear, settings, today, activity, viewer = 'self', aside } = props
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [selection, setSelection] = useState<{ year: SchoolYearId; day: DayKey } | null>(null)
@@ -63,6 +67,7 @@ export function ProfileView(props: ProfileViewProps) {
           <span className="who__rating-label">rating in {yearLabel}</span>
         </div>
       </Reveal>
+      {aside}
 
       <section className="profile__section" aria-labelledby="activity-title">
         <div className="profile__bar">
@@ -95,7 +100,7 @@ export function ProfileView(props: ProfileViewProps) {
             />
           </div>
 
-          <ActivityList key={`list-${yearId}`} items={activity} day={day} onClearDay={() => setSelection(null)} yearLabel={yearLabel} />
+          <ActivityList key={`list-${yearId}`} items={activity} day={day} onClearDay={() => setSelection(null)} yearLabel={yearLabel} viewer={viewer} />
         </div>
       </section>
 
@@ -105,10 +110,10 @@ export function ProfileView(props: ProfileViewProps) {
             <h2 id="stats-title" className="profile__h2">
               Statistics
             </h2>
-            <p className="profile__lede">From every quiz you finished in {yearLabel}</p>
+            <p className="profile__lede">From every quiz {viewer === 'self' ? 'you' : person.name} finished in {yearLabel}</p>
           </div>
         </div>
-        <StatsPanel key={`stats-${yearId}`} s={summary} yearLabel={yearLabel} />
+        <StatsPanel key={`stats-${yearId}`} s={summary} yearLabel={yearLabel} viewer={viewer} />
       </section>
     </div>
   )

@@ -28,13 +28,14 @@ export async function readCalendarSettings(): Promise<CalendarSettings> {
   }
 }
 
-const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+/** Counts are never negative; anything else (missing, NaN, text) reads as 0. */
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0)
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
 /** Turns a stored activity document into the shape the page draws. Malformed records are skipped, not guessed at. */
 export function toActivityItem(id: string, d: FirebaseFirestore.DocumentData): ActivityItem | null {
   const day = str(d.day)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !isValidMonthDay(day.slice(5))) return null
   const submittedAt = d.submittedAt instanceof Timestamp ? d.submittedAt.toDate().toISOString() : str(d.submittedAt)
   const status: ActivityStatus = d.status === 'awaiting-review' ? 'awaiting-review' : 'graded'
   const endedBy: EndedBy = d.endedBy === 'time-up' ? 'time-up' : 'submitted'
@@ -55,7 +56,7 @@ export function toActivityItem(id: string, d: FirebaseFirestore.DocumentData): A
     pending: num(d.pending),
     pointsAwarded: num(d.pointsAwarded),
     pointsPossible: num(d.pointsPossible),
-    scorePct: typeof d.scorePct === 'number' && Number.isFinite(d.scorePct) ? d.scorePct : null,
+    scorePct: typeof d.scorePct === 'number' && Number.isFinite(d.scorePct) ? Math.min(100, Math.max(0, d.scorePct)) : null,
     timeSpentSec: num(d.timeSpentSec),
   }
 }

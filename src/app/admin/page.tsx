@@ -1,37 +1,114 @@
 import type { Metadata } from 'next'
-import { SignOutButton } from '@/components/auth/SignOutButton'
-import { Logo } from '@/components/brand'
-import { PageHeader } from '@/components/ui/State'
-import { db } from '@/lib/server/firebase'
+import Link from 'next/link'
+import { ArrowRight } from 'lucide-react'
+import { StudentAvatar } from '@/components/brand'
+import { GlowCard } from '@/components/motion/GlowCard'
+import { Reveal, RevealGroup, RevealItem } from '@/components/motion/Reveal'
+import { formatMonthDay } from '@/lib/activity'
+import { currentSchoolYear, GRADES, schoolYearLabel } from '@/lib/school-year'
+import { listStudents } from '@/lib/server/admin'
+import { readCalendarSettings } from '@/lib/server/profile'
 import { adminPage } from '@/lib/server/session'
 
 export const metadata: Metadata = { title: 'Admin' }
 
-/* Foundation version: proves the admin check end to end with real counts from Firestore.
-   The admin panel (quizzes, students, requests, settings) replaces this in the next phases. */
+/* The tutor's overview: real counts from Firestore, nothing estimated. */
 export default async function AdminHome() {
-  const session = await adminPage()
-  const [students, topics] = await Promise.all([
-    db().collection('users').where('role', '==', 'student').count().get(),
-    db().collection('topics').count().get(),
-  ])
+  await adminPage()
+  const [students, settings] = await Promise.all([listStudents(), readCalendarSettings()])
+  const year = currentSchoolYear()
+  const newThisYear = students.filter((s) => s.joinedYearId === year).length
+  const byGrade = GRADES.map((g) => ({ grade: g, count: students.filter((s) => s.grade === g).length }))
+  const maxGrade = Math.max(1, ...byGrade.map((g) => g.count))
+
   return (
-    <main id="main" style={{ maxWidth: '48rem', margin: '0 auto', padding: 'var(--s-6) var(--s-5)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--s-7)' }}>
-        <Logo href="/admin" />
-        <SignOutButton />
+    <main id="main" className="app-main">
+      <div className="container admin">
+        <Reveal className="admin__head">
+          <h1 className="admin__title">Overview</h1>
+          <p className="admin__lede">School year {schoolYearLabel(year)}</p>
+        </Reveal>
+
+        <RevealGroup className="admin-tiles">
+          <RevealItem>
+            <GlowCard className="admin-tile">
+              <p className="admin-tile__label">Registered students</p>
+              <p className="admin-tile__value num">{students.length}</p>
+              <p className="admin-tile__note">{newThisYear} joined in {schoolYearLabel(year)}</p>
+            </GlowCard>
+          </RevealItem>
+          <RevealItem>
+            <GlowCard className="admin-tile">
+              <p className="admin-tile__label">Summer break</p>
+              <p className="admin-tile__value admin-tile__value--text">
+                {formatMonthDay(settings.summerStart)} – {formatMonthDay(settings.summerEnd)}
+              </p>
+              <p className="admin-tile__note">
+                <Link href="/admin/settings">Change in settings</Link>
+              </p>
+            </GlowCard>
+          </RevealItem>
+          <RevealItem>
+            <GlowCard className="admin-tile">
+              <p className="admin-tile__label">Semester two starts</p>
+              <p className="admin-tile__value admin-tile__value--text">{formatMonthDay(settings.semesterTwoStart)}</p>
+              <p className="admin-tile__note">Splits every student’s calendar</p>
+            </GlowCard>
+          </RevealItem>
+        </RevealGroup>
+
+        <div className="admin-split">
+          <Reveal>
+            <GlowCard className="admin-card">
+              <h2 className="admin-card__title">Students by grade</h2>
+              <ul className="grade-bars">
+                {byGrade.map((g) => (
+                  <li key={g.grade}>
+                    <Link href={`/admin/students?grade=${g.grade}`} className="grade-bars__row">
+                      <span className="grade-bars__label">Grade {g.grade}</span>
+                      <span className="grade-bars__track" aria-hidden="true">
+                        <span style={{ transform: `scaleX(${g.count / maxGrade})` }} />
+                      </span>
+                      <span className="grade-bars__count num">{g.count}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </GlowCard>
+          </Reveal>
+
+          <Reveal delay={0.06}>
+            <GlowCard className="admin-card">
+              <div className="admin-card__bar">
+                <h2 className="admin-card__title">Newest students</h2>
+                <Link href="/admin/students" className="admin-link">
+                  All students <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </div>
+              {students.length === 0 ? (
+                <p className="admin-empty">No students yet. They appear here as soon as they register.</p>
+              ) : (
+                <ul className="person-list">
+                  {students.slice(0, 5).map((s) => (
+                    <li key={s.uid}>
+                      <Link href={`/admin/students/${s.uid}`} className="person">
+                        <StudentAvatar size={36} />
+                        <span className="person__text">
+                          <span className="person__name">
+                            {s.name} {s.surname}
+                          </span>
+                          <span className="person__meta">{s.email}</span>
+                        </span>
+                        <span className="badge badge--blue">Grade {s.grade}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </GlowCard>
+          </Reveal>
+        </div>
       </div>
-      <PageHeader title="Admin" description={`Signed in as ${session.email}`} />
-      <dl style={{ display: 'flex', gap: 'var(--s-7)', margin: 0 }}>
-        <div>
-          <dt style={{ color: 'var(--graphite)' }}>Registered students</dt>
-          <dd className="num serif" style={{ margin: 0, fontSize: 'var(--t-3xl)' }}>{students.data().count}</dd>
-        </div>
-        <div>
-          <dt style={{ color: 'var(--graphite)' }}>Topics</dt>
-          <dd className="num serif" style={{ margin: 0, fontSize: 'var(--t-3xl)' }}>{topics.data().count}</dd>
-        </div>
-      </dl>
     </main>
   )
 }

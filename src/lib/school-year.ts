@@ -141,6 +141,18 @@ export function schoolYearRange(from: SchoolYearId, to: SchoolYearId): SchoolYea
   return out
 }
 
+/** The years shown in a student's year switcher: from the year they joined up to the current one.
+ *  A missing or future join year (bad data, clock skew) falls back to the current year alone. */
+export function profileYears(joinedYearId: unknown, current: SchoolYearId): SchoolYearId[] {
+  const first = isSchoolYearId(joinedYearId) && schoolYearStart(joinedYearId) <= schoolYearStart(current) ? joinedYearId : current
+  return schoolYearRange(first, current)
+}
+
+/** The year to display for a ?year= value: only one of the student's own years, otherwise the current one. */
+export function pickYear(years: SchoolYearId[], asked: unknown, current: SchoolYearId): SchoolYearId {
+  return typeof asked === 'string' && years.includes(asked) ? asked : current
+}
+
 /* ---------- grade progression ---------- */
 
 export const GRADES = [7, 8, 9, 10, 11, 12] as const

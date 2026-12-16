@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { ProfileView } from '@/components/profile/ProfileView'
 import { Alert } from '@/components/ui/State'
-import { currentSchoolYear, isSchoolYearId, schoolYearRange, schoolYearStart, tbilisiDay } from '@/lib/school-year'
+import { currentSchoolYear, pickYear, profileYears, tbilisiDay } from '@/lib/school-year'
 import { readCalendarSettings, readProfileYear } from '@/lib/server/profile'
 import { studentPage } from '@/lib/server/session'
 import '@/components/profile/profile.css'
@@ -14,11 +14,8 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
   const { session, profile } = await studentPage()
   const now = new Date()
   const current = currentSchoolYear(now)
-  const first = isSchoolYearId(profile.joinedYearId) && schoolYearStart(profile.joinedYearId) <= schoolYearStart(current) ? profile.joinedYearId : current
-  const years = schoolYearRange(first, current)
-
-  const asked = (await searchParams).year
-  const yearId = typeof asked === 'string' && years.includes(asked) ? asked : current
+  const years = profileYears(profile.joinedYearId, current)
+  const yearId = pickYear(years, (await searchParams).year, current)
 
   const [settings, year] = await Promise.all([readCalendarSettings(), readProfileYear(session.uid, yearId)])
 
