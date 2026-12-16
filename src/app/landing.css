@@ -301,6 +301,8 @@
 }
 
 .mini-cal__week {
+  flex: 1;
+  max-width: 1.25rem;
   display: grid;
   grid-template-rows: repeat(7, 1fr);
   gap: 3px;
@@ -311,7 +313,8 @@
 }
 
 .mini-cal__day {
-  width: clamp(10px, 2.4vw, 16px);
+  width: 100%;
+  min-width: 8px;
   aspect-ratio: 1;
   border-radius: 3px;
   box-shadow: inset 0 0 0 1px var(--rule);

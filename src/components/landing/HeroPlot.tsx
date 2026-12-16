@@ -30,7 +30,7 @@ const THROWS = [
   { col: 3, apex: 92, level: 2 as const, label: 'θ = 38°' },
   { col: 7, apex: 128, level: 3 as const, label: 'θ = 45°' },
   { col: 10, apex: 150, level: 2 as const, label: 'θ = 47°' },
-  { col: 13, apex: 176, level: 3 as const, label: 'θ = 51°' },
+  { col: 13, apex: 168, level: 3 as const, label: 'θ = 51°' },
 ]
 
 const fill = ['transparent', 'var(--act-1)', 'var(--act-2)', 'var(--act-3)']
@@ -68,9 +68,13 @@ export function HeroPlot() {
       </text>
 
       {/* Equation of the trajectory, set the way a textbook would */}
-      <text x="56" y="62" className="hero-plot__eq">
-        <tspan>y = x tan θ − </tspan>
-        <tspan>g x² / (2v₀² cos² θ)</tspan>
+      <text className="hero-plot__eq">
+        <tspan x="40" y={GROUND + 40}>
+          y = x tan θ
+        </tspan>
+        <tspan x="58" y={GROUND + 68}>
+          − g x² / (2v₀² cos² θ)
+        </tspan>
       </text>
 
       {/* Calendar: history squares */}
@@ -116,8 +120,8 @@ export function HeroPlot() {
               transition={{ pathLength: { duration: 0.7, delay, ease: [0.33, 0, 0.67, 1] }, opacity: { delay: delay + 0.9, duration: 0.6 } }}
             />
             <motion.text
-              x={cx - 18}
-              y={LAUNCH.y - t.apex - 10}
+              x={cx + 8}
+              y={LAUNCH.y - t.apex - 4}
               className="hero-plot__label"
               initial={reduce ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
