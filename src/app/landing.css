@@ -1,24 +1,5 @@
 /* Landing page */
 
-.logo {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.logo:hover {
-  color: var(--ink);
-}
-
-.logo__word {
-  font-family: var(--font-serif);
-  font-size: var(--t-xl);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
 /* ---------- Header ---------- */
 .site-header {
   position: sticky;
