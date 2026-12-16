@@ -1,28 +1,44 @@
 import type { Metadata } from 'next'
-import { SignOutButton } from '@/components/auth/SignOutButton'
-import { Logo, StudentAvatar } from '@/components/brand'
-import { Alert, PageHeader } from '@/components/ui/State'
-import { schoolYearLabel } from '@/lib/school-year'
+import { ProfileView } from '@/components/profile/ProfileView'
+import { Alert } from '@/components/ui/State'
+import { currentSchoolYear, isSchoolYearId, schoolYearRange, schoolYearStart, tbilisiDay } from '@/lib/school-year'
+import { readCalendarSettings, readProfileYear } from '@/lib/server/profile'
 import { studentPage } from '@/lib/server/session'
+import '@/components/profile/profile.css'
 
 export const metadata: Metadata = { title: 'Your profile' }
 
-/* Foundation version: proves the session, the role check and the stored profile end to end.
-   The profile, activity calendar and statistics replace this in the next phase. */
-export default async function StudentHome() {
+/* The student's activity centre. ?year=2025-2026 picks the school year; anything outside the years
+   this student has been on Tutor falls back to the current one. */
+export default async function StudentHome({ searchParams }: { searchParams: Promise<{ year?: string | string[] }> }) {
   const { session, profile } = await studentPage()
+  const now = new Date()
+  const current = currentSchoolYear(now)
+  const first = isSchoolYearId(profile.joinedYearId) && schoolYearStart(profile.joinedYearId) <= schoolYearStart(current) ? profile.joinedYearId : current
+  const years = schoolYearRange(first, current)
+
+  const asked = (await searchParams).year
+  const yearId = typeof asked === 'string' && years.includes(asked) ? asked : current
+
+  const [settings, year] = await Promise.all([readCalendarSettings(), readProfileYear(session.uid, yearId)])
+
   return (
-    <main id="main" style={{ maxWidth: '48rem', margin: '0 auto', padding: 'var(--s-6) var(--s-5)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--s-7)' }}>
-        <Logo href="/app" />
-        <SignOutButton />
-      </div>
-      <PageHeader title={`${profile.name} ${profile.surname}`} description={`Grade ${profile.grade}, school year ${schoolYearLabel(profile.currentYearId)}`} />
-      <div style={{ display: 'flex', gap: 'var(--s-4)', alignItems: 'center', marginBottom: 'var(--s-5)' }}>
-        <StudentAvatar size={64} label="Student avatar" />
-        <p style={{ color: 'var(--graphite)' }}>{session.email}</p>
-      </div>
-      {!session.emailVerified && <Alert tone="info">Check your inbox for a link to verify your email address.</Alert>}
+    <main id="main" className="app-main">
+      {!session.emailVerified && (
+        <div className="container profile__notice">
+          <Alert tone="info">Check your inbox for a link to verify your email address.</Alert>
+        </div>
+      )}
+      <ProfileView
+        person={{ name: profile.name, surname: profile.surname, email: profile.email, grade: profile.grade }}
+        years={years}
+        yearId={yearId}
+        yearGrade={year.grade}
+        isCurrentYear={yearId === current}
+        settings={settings}
+        today={tbilisiDay(now)}
+        activity={year.activity}
+      />
     </main>
   )
 }

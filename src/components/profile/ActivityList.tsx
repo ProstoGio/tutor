@@ -1,0 +1,117 @@
+'use client'
+import { AnimatePresence, motion } from 'motion/react'
+import { CalendarDays, Clock, X } from 'lucide-react'
+import { useState } from 'react'
+import { formatDayLong, formatDuration, plural, type ActivityItem } from '@/lib/activity'
+import type { DayKey } from '@/lib/school-year'
+
+const RECENT = 6
+
+function StatusBadge({ item }: { item: ActivityItem }) {
+  if (item.status === 'awaiting-review') return <span className="badge badge--amber">Awaiting review</span>
+  if (item.endedBy === 'time-up') return <span className="badge">Completed · time ran out</span>
+  return <span className="badge badge--green">Completed</span>
+}
+
+function Row({ item }: { item: ActivityItem }) {
+  const pct = item.scorePct
+  return (
+    <motion.li
+      layout="position"
+      className="act__row"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, transition: { duration: 0.12 } }}
+      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+    >
+      <span className="act__number num" aria-label={`Quiz ${item.quizNumber}`}>
+        N{item.quizNumber}
+      </span>
+      <div className="act__what">
+        <p className="act__topic">{item.topicName}</p>
+        {item.subtopicNames.length > 0 && <p className="act__sub">{item.subtopicNames.join(', ')}</p>}
+        <p className="act__meta">
+          <span>
+            <CalendarDays size={14} aria-hidden="true" /> {formatDayLong(item.day)}
+          </span>
+          <span>
+            <Clock size={14} aria-hidden="true" /> {formatDuration(item.timeSpentSec)}
+          </span>
+          <StatusBadge item={item} />
+        </p>
+      </div>
+      <div className="act__score">
+        <p className="act__pct num">{pct === null ? '—' : `${Math.round(pct)}%`}</p>
+        <p className="act__counts">
+          <span className="act__ok">{item.correct} correct</span>
+          {' · '}
+          <span className="act__bad">{item.incorrect} incorrect</span>
+          {item.pending > 0 && <> · {item.pending} to review</>}
+        </p>
+        <span className="act__bar" aria-hidden="true">
+          <span style={{ transform: `scaleX(${(pct ?? 0) / 100})` }} />
+        </span>
+      </div>
+    </motion.li>
+  )
+}
+
+/** Below the calendar: the most recent quizzes, or the selected day's. */
+export function ActivityList({
+  items,
+  day,
+  onClearDay,
+  yearLabel,
+}: {
+  items: ActivityItem[]
+  day: DayKey | null
+  onClearDay: () => void
+  yearLabel: string
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const list = day ? items.filter((i) => i.day === day) : items
+  const visible = day || expanded ? list : list.slice(0, RECENT)
+
+  return (
+    <section className="act glow-card" aria-labelledby="act-title">
+      <header className="act__head">
+        <div>
+          <h3 id="act-title" className="act__title">
+            {day ? formatDayLong(day) : 'Recent activity'}
+          </h3>
+          <p className="act__lede" aria-live="polite">
+            {day ? plural(list.length, 'quiz', 'quizzes') + ' finished this day' : list.length ? `Latest quizzes in ${yearLabel}` : ''}
+          </p>
+        </div>
+        {day && (
+          <button type="button" className="btn btn--sm btn--ghost" onClick={onClearDay}>
+            <X size={16} aria-hidden="true" /> Show recent
+          </button>
+        )}
+      </header>
+
+      {list.length === 0 ? (
+        <div className="act__empty">
+          <p className="act__empty-title">No quizzes finished in {yearLabel}</p>
+          <p>Each quiz you finish shows up here with its score, and turns that day green on the calendar.</p>
+        </div>
+      ) : (
+        <ul className="act__list">
+          <AnimatePresence mode="popLayout" initial={false}>
+            {visible.map((item) => (
+              <Row key={item.attemptId} item={item} />
+            ))}
+          </AnimatePresence>
+        </ul>
+      )}
+
+      {!day && list.length > RECENT && (
+        <div className="act__more">
+          <button type="button" className="btn btn--sm" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
+            {expanded ? 'Show fewer' : `Show all ${list.length}`}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}

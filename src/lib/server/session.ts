@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
@@ -28,8 +29,9 @@ export function isAdminIdentity(email: string | undefined, emailVerified: boolea
   return Boolean(admin && email && emailVerified && email.toLowerCase() === admin)
 }
 
-/** The signed-in user, or null. Verifies the cookie (including revocation) on every call. */
-export async function getSession(): Promise<Session | null> {
+/** The signed-in user, or null. Verifies the cookie (including revocation) once per request
+ *  (React cache dedupes the layout's and the page's calls). */
+export const getSession = cache(async function getSession(): Promise<Session | null> {
   if (!firebaseConfigured()) return null
   const value = (await cookies()).get(SESSION_COOKIE)?.value
   if (!value) return null
@@ -41,7 +43,7 @@ export async function getSession(): Promise<Session | null> {
   } catch {
     return null
   }
-}
+})
 
 export class AuthError extends Error {
   constructor(public readonly reason: 'signed-out' | 'forbidden' | 'no-profile') {

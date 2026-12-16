@@ -5,13 +5,16 @@ import { useState } from 'react'
 import { Button } from '../ui/Button'
 import { useToast } from '../ui/Toast'
 
-export function SignOutButton({ everywhere = false, label }: { everywhere?: boolean; label?: string }) {
+/** `compact` is the header version: smaller, and icon-only on narrow screens. */
+export function SignOutButton({ everywhere = false, label, compact = false }: { everywhere?: boolean; label?: string; compact?: boolean }) {
   const router = useRouter()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   return (
     <Button
       variant="ghost"
+      size={compact ? 'sm' : 'md'}
+      className={compact ? 'signout--compact' : undefined}
       icon={<LogOut size={18} aria-hidden="true" />}
       loading={busy}
       loadingText="Signing out…"
@@ -27,7 +30,7 @@ export function SignOutButton({ everywhere = false, label }: { everywhere?: bool
         router.refresh()
       }}
     >
-      {label ?? (everywhere ? 'Sign out on all devices' : 'Sign out')}
+      <span className="signout__label">{label ?? (everywhere ? 'Sign out on all devices' : 'Sign out')}</span>
     </Button>
   )
 }

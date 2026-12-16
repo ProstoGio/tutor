@@ -67,7 +67,10 @@ users/{uid}                     { role:"student", name, surname, email, grade, s
 users/{uid}/private/contact     { dateOfBirth, phone }         // student sees own; never in lists
 users/{uid}/years/{yearId}      { grade, startedAt, stats: { completed, correct, incorrect, pending,
                                   pointsEarned, pointsPossible, scoreSum, bestScore, timeSpentSec, activeDays } }
-users/{uid}/years/{yearId}/days/{YYYY-MM-DD}  { count, attemptIds[] (≤ small) }   // calendar squares
+users/{uid}/years/{yearId}/activity/{attemptId}  { quizId, quizNumber, topicName, subtopicNames[], day (YYYY-MM-DD, Tbilisi),
+                                  submittedAt, status:"graded"|"awaiting-review", endedBy:"submitted"|"time-up",
+                                  questionCount, correct, incorrect, unanswered, pending, pointsAwarded, pointsPossible,
+                                  scorePct|null, timeSpentSec }   // one per finished attempt; calendar, list and stats derive from these
 users/{uid}/quizStatus/{quizId} { state:"available"|"in_progress"|"completed", attemptId, deadline?, resetCount }
 
 studentsPrivate/{uid}           { notes, schedule[], startedWithTutorOn, updatedAt, updatedBy }  // admin only
@@ -91,7 +94,7 @@ adminAuditLogs/{id}             { action, actor, target, before, after, at }
 
 Why this shape
 - **Quiz versions are immutable**; attempts reference `{quizId, version}`, so editing a quiz after attempts never rewrites history. Answer keys live only in versions and are never sent to a student before submission (the server projects questions without keys).
-- **Per-day docs** keep calendar reads to ≤ 365 tiny docs per year and avoid unbounded arrays; **per-year stats** docs are updated in the same transaction as submission, so stats are always derived from server-graded records (and can be fully recomputed by a script).
+- **Per-attempt activity docs** under each school year (implemented in phase 2): one read gives the calendar, the activity list and the statistics, ordered by `submittedAt` with no composite index; the profile computes every number from them (`src/lib/activity.ts`), so they can never disagree; **per-year stats** docs are updated in the same transaction as submission, so stats are always derived from server-graded records (and can be fully recomputed by a script).
 - **Quiz numbers are globally unique** (transactional counter; admin may pick a number, uniqueness enforced). That matches the spec example (a student sees N1, N5, N12…).
 - **Reset** sets `quizStatus` back to `available`, keeps every attempt, writes an audit log. Stats keep counting past attempts (they happened); the latest attempt is what the quiz card shows.
 
@@ -103,7 +106,7 @@ Why this shape
 
 **Autosave** answers (debounced Server Action; rejected after deadline + 5 s grace).
 
-**Submit** (idempotency key = attemptId; transaction): if already submitted, return existing result → grade with the stored version (single/multi exact; short answer normalised — trim, collapse spaces, case-fold, unicode minus, decimal comma — plus numeric tolerance abs/rel per question; long answer → `pending`) → write attempt result, `quizStatus=completed`, increment year stats, upsert day doc. One transaction ⇒ completing → saving → scoring → stats → activity → calendar are never out of sync.
+**Submit** (idempotency key = attemptId; transaction): if already submitted, return existing result → grade with the stored version (single/multi exact; short answer normalised — trim, collapse spaces, case-fold, unicode minus, decimal comma — plus numeric tolerance abs/rel per question; long answer → `pending`) → write attempt result, `quizStatus=completed`, increment year stats, write the activity doc. One transaction ⇒ completing → saving → scoring → stats → activity → calendar are never out of sync.
 
 **Expired attempts** finalised lazily on any read and by the daily cron sweep.
 

@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { db } from './firebase'
 import type { ProfileFields, StudentProfile } from '../schema'
@@ -54,10 +55,11 @@ export function toStudentProfile(uid: string, d: FirebaseFirestore.DocumentData)
   }
 }
 
-export async function readStudentProfile(uid: string): Promise<StudentProfile | null> {
+/** One read per request, however many components ask. */
+export const readStudentProfile = cache(async (uid: string): Promise<StudentProfile | null> => {
   const snap = await db().doc(`users/${uid}`).get()
   return snap.exists ? toStudentProfile(uid, snap.data()!) : null
-}
+})
 
 export async function readContact(uid: string): Promise<{ dateOfBirth: string; phone: string } | null> {
   const snap = await db().doc(`users/${uid}/private/contact`).get()

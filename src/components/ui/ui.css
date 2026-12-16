@@ -653,3 +653,84 @@
   flex-wrap: wrap;
   gap: var(--s-2);
 }
+
+/* ---------- Shared page width (landing + signed-in pages) ---------- */
+.container {
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+  padding-inline: var(--s-5);
+}
+
+@media (max-width: 560px) {
+  .container {
+    padding-inline: var(--s-4);
+  }
+}
+
+
+/* ---------- Glass card with a pointer spotlight (GlowCard) ---------- */
+.glow-card {
+  --mx: 50%;
+  --my: 0%;
+  position: relative;
+  height: 100%;
+  border-radius: calc(var(--r-panel) + 4px);
+  background: rgb(255 255 255 / 0.7);
+  border: 1px solid rgb(23 32 47 / 0.08);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 1px 2px rgb(23 32 47 / 0.04);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    transform 560ms var(--ease-spring),
+    box-shadow 300ms var(--ease-out),
+    border-color 300ms var(--ease-out);
+}
+
+/* The spotlight follows the pointer via --mx/--my and fades in on hover. */
+.glow-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(22rem circle at var(--mx) var(--my), rgb(31 78 140 / 0.1), transparent 45%);
+  transition: opacity 300ms var(--ease-out);
+}
+
+@media (hover: hover) {
+  .glow-card:hover {
+    transform: translateY(-4px);
+    border-color: rgb(31 78 140 / 0.22);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 22px 40px -24px rgb(23 32 47 / 0.35);
+  }
+
+  .glow-card:hover::before {
+    opacity: 1;
+  }
+}
+
+
+/* ---------- Profile loading skeleton ---------- */
+.skel-profile {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.skel-profile__who {
+  display: flex;
+  align-items: center;
+  gap: var(--s-5);
+  margin-bottom: var(--s-4);
+}
+
+.skel-profile__lines {
+  display: grid;
+  gap: var(--s-2);
+}
