@@ -1,5 +1,7 @@
 import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { connection } from 'next/server'
 import { Logo } from '@/components/brand'
 import { FeatureTabs } from '@/components/landing/FeatureTabs'
 import { HeroFade, HeroHeadline, HeroTilt } from '@/components/landing/HeroIntro'
@@ -7,6 +9,7 @@ import { HeroPlot } from '@/components/landing/HeroPlot'
 import { GlowCard } from '@/components/motion/GlowCard'
 import { Reveal, RevealGroup, RevealItem } from '@/components/motion/Reveal'
 import { ButtonLink } from '@/components/ui/Button'
+import { getSession } from '@/lib/server/session'
 import './landing.css'
 
 const steps = [
@@ -24,7 +27,14 @@ const steps = [
   },
 ]
 
-export default function LandingPage() {
+/* Someone already signed in (the 7-day session cookie survives closing the browser) goes straight
+   to their own page instead of seeing the signed-out landing page. Without a cookie this costs no
+   network call: getSession returns null immediately. */
+export default async function LandingPage() {
+  await connection()
+  const session = await getSession()
+  if (session) redirect(session.isAdmin ? '/admin' : '/app')
+
   return (
     <>
       <header className="site-header">

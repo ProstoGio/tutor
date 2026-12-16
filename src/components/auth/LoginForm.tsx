@@ -63,7 +63,7 @@ export function LoginForm({ notice }: { notice?: string }) {
           {error}
         </Alert>
       )}
-      <TextField label="Email" name="email" type="email" autoComplete="email" spellCheck={false} autoCapitalize="none" required />
+      <TextField label="Email" name="email" type="email" autoComplete="username" spellCheck={false} autoCapitalize="none" required />
       <PasswordField label="Password" name="password" autoComplete="current-password" required />
       <Button type="submit" variant="primary" size="lg" block loading={busy} loadingText="Signing in…">
         Sign in
