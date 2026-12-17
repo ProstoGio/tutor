@@ -1,7 +1,8 @@
 'use client'
+import { useLang, useT } from '@/components/LangProvider'
 import { useMemo, useState, useTransition } from 'react'
 import { updateCalendarSettings } from '@/app/admin/settings/actions'
-import { buildCalendar, formatMonthDay } from '@/lib/activity'
+import { buildCalendar, formatMonthDay, monthLong } from '@/lib/activity'
 import { calendarSettingsSchema } from '@/lib/schema'
 import { schoolYearLabel, type CalendarSettings, type DayKey, type SchoolYearId } from '@/lib/school-year'
 import { ActivityCalendar } from '../profile/ActivityCalendar'
@@ -15,32 +16,34 @@ type Key = keyof CalendarSettings
 
 function MonthDayPicker({ id, label, hint, value, error, onChange }: { id: Key; label: string; hint: string; value: string; error?: string; onChange: (v: string) => void }) {
   const [m, d] = value.split('-').map(Number)
+  const t = useT()
+  const lang = useLang()
   const set = (month: number, day: number) => onChange(`${String(month).padStart(2, '0')}-${String(Math.min(day, DAYS_IN[month - 1])).padStart(2, '0')}`)
   return (
     <fieldset className="md-field" aria-describedby={`${id}-hint${error ? ` ${id}-error` : ''}`}>
-      <legend className="field__label">{label}</legend>
+      <legend className="field__label">{t(label)}</legend>
       <div className="md-field__row">
-        <select className="select" aria-label={`${label}: day`} value={d} onChange={(e) => set(m, Number(e.target.value))} aria-invalid={Boolean(error) || undefined}>
+        <select className="select" aria-label={`${t(label)}: ${t('day')}`} value={d} onChange={(e) => set(m, Number(e.target.value))} aria-invalid={Boolean(error) || undefined}>
           {Array.from({ length: DAYS_IN[m - 1] }, (_, i) => (
             <option key={i + 1} value={i + 1}>
               {i + 1}
             </option>
           ))}
         </select>
-        <select className="select" aria-label={`${label}: month`} value={m} onChange={(e) => set(Number(e.target.value), d)} aria-invalid={Boolean(error) || undefined}>
+        <select className="select" aria-label={`${t(label)}: ${t('month')}`} value={m} onChange={(e) => set(Number(e.target.value), d)} aria-invalid={Boolean(error) || undefined}>
           {MONTHS.map((name, i) => (
             <option key={name} value={i + 1}>
-              {name}
+              {monthLong(i + 1, lang)}
             </option>
           ))}
         </select>
       </div>
       <p id={`${id}-hint`} className="field__hint">
-        {hint}
+        {t(hint)}
       </p>
       {error && (
         <p id={`${id}-error`} className="field__error" role="alert">
-          {error}
+          {t(error)}
         </p>
       )}
     </fieldset>
@@ -49,6 +52,8 @@ function MonthDayPicker({ id, label, hint, value, error, onChange }: { id: Key; 
 
 /** Summer break and semester split, with a live preview of how every student's calendar will look. */
 export function CalendarSettingsForm({ initial, yearId, today }: { initial: CalendarSettings; yearId: SchoolYearId; today: DayKey }) {
+  const t = useT()
+  const lang = useLang()
   const toast = useToast()
   const [values, setValues] = useState(initial)
   const [saved, setSaved] = useState(initial)
@@ -74,7 +79,7 @@ export function CalendarSettingsForm({ initial, yearId, today }: { initial: Cale
       const res = await updateCalendarSettings(values)
       if (res.ok) {
         setSaved(values)
-        toast('Calendar settings saved. Every student’s calendar uses them now.')
+        toast(t('Calendar settings saved. Every student’s calendar uses them now.'))
       } else {
         if (res.field) setErrors({ [res.field as Key]: res.error })
         toast(res.error, 'error')
@@ -88,7 +93,7 @@ export function CalendarSettingsForm({ initial, yearId, today }: { initial: Cale
   return (
     <div className="settings">
       <div className="admin-card settings__form glow-card">
-        <h2 className="admin-card__title">School calendar</h2>
+        <h2 className="admin-card__title">{t('School calendar')}</h2>
         <div className="settings__fields">
           <MonthDayPicker id="summerStart" label="Summer break starts" hint="No lessons from this day" value={values.summerStart} error={fieldError('summerStart')} onChange={update('summerStart')} />
           <MonthDayPicker id="summerEnd" label="Summer break ends" hint="Last day of the break (inclusive)" value={values.summerEnd} error={fieldError('summerEnd')} onChange={update('summerEnd')} />
@@ -107,20 +112,20 @@ export function CalendarSettingsForm({ initial, yearId, today }: { initial: Cale
             </Button>
           )}
           <p className="settings__status" aria-live="polite">
-            {dirty ? 'Unsaved changes' : `Saved: summer ${formatMonthDay(saved.summerStart)} – ${formatMonthDay(saved.summerEnd)}`}
+            {dirty ? t('Unsaved changes') : t('Saved: summer {from} – {to}', { from: formatMonthDay(saved.summerStart, lang), to: formatMonthDay(saved.summerEnd, lang) })}
           </p>
         </div>
       </div>
 
       <div className="admin-card cal-card glow-card">
         <div className="admin-card__bar">
-          <h2 className="admin-card__title">Preview, {schoolYearLabel(yearId)}</h2>
-          <span className="admin-card__note">How every student’s calendar will look</span>
+          <h2 className="admin-card__title">{t('Preview, {year}', { year: schoolYearLabel(yearId) })}</h2>
+          <span className="admin-card__note">{t('How every student’s calendar will look')}</span>
         </div>
         {blocks ? (
-          <ActivityCalendar blocks={blocks} label={`Preview of the ${schoolYearLabel(yearId)} calendar`} selected={null} onSelect={() => {}} />
+          <ActivityCalendar blocks={blocks} label={t('Preview of the {year} calendar', { year: schoolYearLabel(yearId) })} selected={null} onSelect={() => {}} />
         ) : (
-          <p className="admin-empty">Fix the dates above to see the preview.</p>
+          <p className="admin-empty">{t('Fix the dates above to see the preview.')}</p>
         )}
       </div>
     </div>

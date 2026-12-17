@@ -1,4 +1,5 @@
-import type { Metadata } from 'next'
+import { getPrefs, titled } from '@/lib/server/prefs'
+import { makeT } from '@/lib/i18n'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, Cake, Mail, Phone } from 'lucide-react'
@@ -14,7 +15,7 @@ import { readTutorNotes } from '@/lib/server/student-admin'
 import { readContact, readStudentProfile } from '@/lib/server/students'
 import '@/components/profile/profile.css'
 
-export const metadata: Metadata = { title: 'Student' }
+export const generateMetadata = () => titled('Student')
 
 /* The tutor's view of one student: the same activity centre the student sees, plus private
    contact details that only the admin can read. */
@@ -42,12 +43,14 @@ export default async function AdminStudentPage({
     listStudentAttempts(uid),
     readTutorNotes(uid),
   ])
+  const { lang } = await getPrefs()
+  const t = makeT(lang)
 
   return (
     <main id="main" className="app-main">
       <div className="container">
         <Link href="/admin/students" className="admin-link admin-back">
-          <ArrowLeft size={16} aria-hidden="true" /> All students
+          <ArrowLeft size={16} aria-hidden="true" /> {t('All students')}
         </Link>
       </div>
       <ProfileView
@@ -61,18 +64,18 @@ export default async function AdminStudentPage({
         today={tbilisiDay(now)}
         activity={year.activity}
         aside={
-          <section className="contact" aria-label="Private contact details">
-            <p className="contact__title">Private, only you can see this</p>
+          <section className="contact" aria-label={t('Private contact details')}>
+            <p className="contact__title">{t('Private, only you can see this')}</p>
             <ul className="contact__list">
               <li>
                 <Mail size={16} aria-hidden="true" /> <a href={`mailto:${profile.email}`}>{profile.email}</a>
               </li>
               <li>
                 <Phone size={16} aria-hidden="true" />{' '}
-                {contact?.phone ? <a href={`tel:${contact.phone.replace(/\s/g, '')}`}>{contact.phone}</a> : 'No phone saved'}
+                {contact?.phone ? <a href={`tel:${contact.phone.replace(/\s/g, '')}`}>{contact.phone}</a> : t('No phone saved')}
               </li>
               <li>
-                <Cake size={16} aria-hidden="true" /> {contact?.dateOfBirth ? `Born ${formatDayShort(contact.dateOfBirth)} ${contact.dateOfBirth.slice(0, 4)}` : 'No date of birth saved'}
+                <Cake size={16} aria-hidden="true" /> {contact?.dateOfBirth ? t('Born {date}', { date: `${formatDayShort(contact.dateOfBirth, lang)} ${contact.dateOfBirth.slice(0, 4)}` }) : t('No date of birth saved')}
               </li>
             </ul>
           </section>
@@ -90,13 +93,13 @@ export default async function AdminStudentPage({
       <div className="container">
         <section className="admin-card att-section" aria-labelledby="attempts-title">
           <h2 className="admin-card__title" id="attempts-title">
-            Quiz attempts
+            {t('Quiz attempts')}
           </h2>
-          <p className="att-section__lede">Open one to see the answers, mark written ones, or reopen the quiz.</p>
+          <p className="att-section__lede">{t('Open one to see the answers, mark written ones, or reopen the quiz.')}</p>
           {attempts.length ? (
             <AttemptList rows={attempts} from="student" />
           ) : (
-            <p className="admin-empty">No quizzes taken yet.</p>
+            <p className="admin-empty">{t('No quizzes taken yet.')}</p>
           )}
         </section>
         <RemoveStudent uid={uid} name={`${profile.name} ${profile.surname}`} />

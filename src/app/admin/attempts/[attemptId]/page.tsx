@@ -1,10 +1,10 @@
-import type { Metadata } from 'next'
+import { titled } from '@/lib/server/prefs'
 import { notFound } from 'next/navigation'
 import { AttemptMarking } from '@/components/admin/AttemptMarking'
 import { readAttemptForMarking } from '@/lib/server/admin-attempts'
 import { adminPage } from '@/lib/server/session'
 
-export const metadata: Metadata = { title: 'Attempt' }
+export const generateMetadata = () => titled('Attempt')
 
 /* One finished attempt, for the tutor: answers with keys and marking notes, marking, reopening. */
 export default async function AttemptPage({

@@ -1,4 +1,5 @@
 'use client'
+import { useLang, useT } from '@/components/LangProvider'
 import { ArrowLeft, BookOpenCheck, RotateCcw } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -6,6 +7,7 @@ import { useMemo, useState } from 'react'
 import { reopenQuizAction, saveMarksAction } from '@/app/admin/attempts/actions'
 import type { AttemptReview } from '@/lib/attempts'
 import { quizTitle } from '@/lib/quizzes'
+import { formatWhen, plural } from '@/lib/activity'
 import { Facts, ReviewCard, ScoreRing, Tally } from '../attempt/AttemptReview'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/Dialog'
@@ -24,14 +26,15 @@ interface Props {
 
 type Mark = { awarded: number | null; feedback: string }
 
-const when = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-const fmt = (iso: string | null) => (iso ? when.format(new Date(iso)) : 'just now')
 
 /** The tutor's view of one finished attempt: every answer with the key, a points picker and comment for
  *  each written answer, and the way to let the student take the quiz again. */
 export function AttemptMarking({ review, student, guidance, canReopen, reopened, marked, back }: Props) {
   const router = useRouter()
   const toast = useToast()
+  const t = useT()
+  const lang = useLang()
+  const fmt = (iso: string | null) => (iso ? formatWhen(iso, lang) : t('just now'))
   const markable = useMemo(() => review.questions.filter((q) => q.type === 'long' && q.result.status !== 'unanswered'), [review.questions])
   const initial = useMemo(
     () =>
@@ -67,7 +70,7 @@ export function AttemptMarking({ review, student, guidance, canReopen, reopened,
       setError(res.error)
       return
     }
-    toast(res.data.pending ? `Marks saved. ${res.data.pending} still to mark.` : 'Marks saved. The student can see them now.')
+    toast(res.data.pending ? t('Marks saved. {n} still to mark.', { n: res.data.pending }) : t('Marks saved. The student can see them now.'))
     router.refresh()
   }
 
@@ -80,7 +83,7 @@ export function AttemptMarking({ review, student, guidance, canReopen, reopened,
       toast(res.error, 'error')
       return
     }
-    toast(`${quizTitle(review.quiz.number)} is open again for ${student.name}.`)
+    toast(t('{quiz} is open again for {name}.', { quiz: quizTitle(review.quiz.number, lang), name: student.name }))
     router.refresh()
   }
 
@@ -88,29 +91,29 @@ export function AttemptMarking({ review, student, guidance, canReopen, reopened,
     <main id="main" className="app-main">
       <div className="container qr">
         <Link href={back.href} className="admin-link admin-back">
-          <ArrowLeft size={16} aria-hidden="true" /> {back.label}
+          <ArrowLeft size={16} aria-hidden="true" /> {t(back.label)}
         </Link>
 
         <header className="qr__head">
           <div>
-            <h1 className="qr__title">{quizTitle(review.quiz.number)}</h1>
+            <h1 className="qr__title">{quizTitle(review.quiz.number, lang)}</h1>
             <p className="qr__topic">
               <Link href={`/admin/students/${student.uid}`} className="mk__student">
                 {name}
               </Link>
-              {student.grade !== null && <> · Grade {student.grade}</>} · {review.quiz.topicName}
+              {student.grade !== null && <> · {t('Grade {n}', { n: student.grade })}</>} · {t(review.quiz.topicName)}
             </p>
           </div>
           {review.outcome.pending > 0 ? (
             <p className="mk__flag">
-              <BookOpenCheck size={15} aria-hidden="true" /> {review.outcome.pending} written {review.outcome.pending === 1 ? 'answer' : 'answers'} to mark
+              <BookOpenCheck size={15} aria-hidden="true" /> {t('{answers} to mark', { answers: plural(review.outcome.pending, 'written answer', 'written answers', lang) })}
             </p>
           ) : (
-            marked && <p className="mk__note">Marked {fmt(marked.at)}</p>
+            marked && <p className="mk__note">{t('Marked {when}', { when: fmt(marked.at) })}</p>
           )}
         </header>
 
-        <section className="qr__summary panel" aria-label="Result">
+        <section className="qr__summary panel" aria-label={t('Result')}>
           <ScoreRing pct={review.outcome.scorePct} />
           <div className="qr__summary-body">
             <Tally review={review} />
@@ -118,12 +121,12 @@ export function AttemptMarking({ review, student, guidance, canReopen, reopened,
           </div>
         </section>
 
-        <section className="mk-reopen panel" aria-label="Quiz access">
+        <section className="mk-reopen panel" aria-label={t('Quiz access')}>
           {canReopen ? (
             <>
               <div>
-                <p className="mk-reopen__title">Locked for {student.name}</p>
-                <p className="mk-reopen__text">Reopen it to let them take the quiz again. This attempt, its answers and its score stay in their history.</p>
+                <p className="mk-reopen__title">{t('Locked for {name}', { name: student.name })}</p>
+                <p className="mk-reopen__text">{t('Reopen it to let them take the quiz again. This attempt, its answers and its score stay in their history.')}</p>
               </div>
               <Button icon={<RotateCcw size={16} aria-hidden="true" />} onClick={() => setReopening(true)}>
                 Reopen quiz
@@ -131,11 +134,11 @@ export function AttemptMarking({ review, student, guidance, canReopen, reopened,
             </>
           ) : (
             <div>
-              <p className="mk-reopen__title">{reopened ? 'Reopened' : 'Not the latest attempt'}</p>
+              <p className="mk-reopen__title">{reopened ? t('Reopened') : t('Not the latest attempt')}</p>
               <p className="mk-reopen__text">
                 {reopened
-                  ? `You reopened this quiz ${fmt(reopened.at)}${reopened.reason ? `: “${reopened.reason}”` : ''}. ${student.name} can take it again; this attempt stays in their history.`
-                  : 'A newer attempt of this quiz exists, so it can only be reopened from that one.'}
+                  ? t('You reopened this quiz {when}{reason}. {name} can take it again; this attempt stays in their history.', { when: fmt(reopened.at), reason: reopened.reason ? `: “${reopened.reason}”` : '', name: student.name })
+                  : t('A newer attempt of this quiz exists, so it can only be reopened from that one.')}
               </p>
             </div>
           )}
@@ -161,17 +164,17 @@ export function AttemptMarking({ review, student, guidance, canReopen, reopened,
       </div>
 
       {markable.length > 0 && (
-        <div className="mk-bar" role="region" aria-label="Save marks">
+        <div className="mk-bar" role="region" aria-label={t('Save marks')}>
           <div className="container mk-bar__inner">
             <p className="mk-bar__text" role="status">
               {error ? (
-                <span className="mk-bar__error">{error}</span>
+                <span className="mk-bar__error">{t(error)}</span>
               ) : unmarked ? (
-                `${unmarked} of ${markable.length} written ${markable.length === 1 ? 'answer' : 'answers'} not marked yet`
+                t('{n} of {answers} not marked yet', { n: unmarked, answers: plural(markable.length, 'written answer', 'written answers', lang) })
               ) : dirty ? (
-                'Unsaved changes'
+                t('Unsaved changes')
               ) : (
-                'All written answers are marked'
+                t('All written answers are marked')
               )}
             </p>
             <Button variant="primary" onClick={save} disabled={!dirty} loading={saving} loadingText="Saving">
@@ -183,15 +186,15 @@ export function AttemptMarking({ review, student, guidance, canReopen, reopened,
 
       <ConfirmDialog
         open={reopening}
-        title={`Reopen ${quizTitle(review.quiz.number)} for ${student.name}?`}
+        title={t('Reopen {quiz} for {name}?', { quiz: quizTitle(review.quiz.number, lang), name: student.name })}
         confirmLabel="Reopen quiz"
         busy={reopenBusy}
         onConfirm={reopen}
         onCancel={() => setReopening(false)}
       >
-        <p>They’ll see it as not started and can take it again with a fresh timer. This attempt stays in their history and statistics.</p>
+        <p>{t('They’ll see it as not started and can take it again with a fresh timer. This attempt stays in their history and statistics.')}</p>
         <label className="mk-reason">
-          <span>Reason (optional, only you see it)</span>
+          <span>{t('Reason (optional, only you see it)')}</span>
           <textarea className="textarea" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
       </ConfirmDialog>
@@ -214,22 +217,23 @@ function MarkBox({
   onChange: (patch: Partial<Mark>) => void
   disabled: boolean
 }) {
+  const t = useT()
   const points = Array.from({ length: max + 1 }, (_, i) => i)
   return (
     <div className={`mk-box${mark.awarded === null ? ' mk-box--todo' : ''}`}>
       {guidance && (
         <div className="mk-box__guide">
-          <p className="mk-box__label">Your marking notes</p>
+          <p className="mk-box__label">{t('Your marking notes')}</p>
           <p>{guidance}</p>
         </div>
       )}
       <fieldset className="mk-box__points" disabled={disabled}>
-        <legend className="mk-box__label">Points (out of {max})</legend>
+        <legend className="mk-box__label">{t('Points (out of {n})', { n: max })}</legend>
         {max <= 10 ? (
           <div className="mk-points">
             {points.map((p) => (
               <label key={p} className={`mk-points__opt${mark.awarded === p ? ' is-on' : ''}`}>
-                <input type="radio" name={`mk-${id}`} aria-label={`${p} ${p === 1 ? 'point' : 'points'}`} checked={mark.awarded === p} onChange={() => onChange({ awarded: p })} />
+                <input type="radio" name={`mk-${id}`} aria-label={p === 1 ? t('1 point') : t('{n} points', { n: p })} checked={mark.awarded === p} onChange={() => onChange({ awarded: p })} />
                 <span className="num">{p}</span>
               </label>
             ))}
@@ -246,7 +250,7 @@ function MarkBox({
               max={max}
               step={1}
               value={mark.awarded ?? ''}
-              aria-label={`Points out of ${max}`}
+              aria-label={t('Points (out of {n})', { n: max })}
               onChange={(e) => onChange({ awarded: e.target.value === '' ? null : Math.max(0, Math.min(max, Math.round(Number(e.target.value)))) })}
             />
             <span className="mk-points__of num">/ {max}</span>
@@ -254,7 +258,7 @@ function MarkBox({
         )}
       </fieldset>
       <label className="mk-box__comment">
-        <span className="mk-box__label">Comment for the student (optional)</span>
+        <span className="mk-box__label">{t('Comment for the student (optional)')}</span>
         <textarea
           className="textarea"
           rows={2}

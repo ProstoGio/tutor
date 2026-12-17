@@ -1,10 +1,11 @@
-import type { Metadata } from 'next'
+import { makeT } from '@/lib/i18n'
+import { getPrefs, titled } from '@/lib/server/prefs'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { StudentAvatar } from '@/components/brand'
 import { GlowCard } from '@/components/motion/GlowCard'
 import { Reveal, RevealGroup, RevealItem } from '@/components/motion/Reveal'
-import { formatDayLong, formatMonthDay } from '@/lib/activity'
+import { formatDayLong, formatMonthDay, plural } from '@/lib/activity'
 import { lessonState, lessonsOn, tbilisiMinutes, WEEKDAYS } from '@/lib/schedule'
 import { currentSchoolYear, GRADES, schoolYearLabel, tbilisiDay, weekdayMon0 } from '@/lib/school-year'
 import { listStudents } from '@/lib/server/admin'
@@ -12,12 +13,13 @@ import { countMarkingQueue } from '@/lib/server/admin-attempts'
 import { readCalendarSettings } from '@/lib/server/profile'
 import { adminPage } from '@/lib/server/session'
 
-export const metadata: Metadata = { title: 'Admin' }
+export const generateMetadata = () => titled('Admin')
 
 /* The tutor's overview: real counts from Firestore, nothing estimated. */
 export default async function AdminHome() {
   await adminPage()
-  const [students, settings, toMark] = await Promise.all([listStudents(), readCalendarSettings(), countMarkingQueue()])
+  const [students, settings, toMark, { lang }] = await Promise.all([listStudents(), readCalendarSettings(), countMarkingQueue(), getPrefs()])
+  const t = makeT(lang)
   const year = currentSchoolYear()
   const newThisYear = students.filter((s) => s.joinedYearId === year).length
   const byGrade = GRADES.map((g) => ({ grade: g, count: students.filter((s) => s.grade === g).length }))
@@ -30,44 +32,44 @@ export default async function AdminHome() {
     <main id="main" className="app-main">
       <div className="container admin">
         <Reveal className="admin__head">
-          <h1 className="admin__title">Overview</h1>
-          <p className="admin__lede">School year {schoolYearLabel(year)}</p>
+          <h1 className="admin__title">{t('Overview')}</h1>
+          <p className="admin__lede">{t('School year {year}', { year: schoolYearLabel(year) })}</p>
         </Reveal>
 
         <RevealGroup className="admin-tiles">
           <RevealItem>
             <GlowCard className="admin-tile">
-              <p className="admin-tile__label">Registered students</p>
+              <p className="admin-tile__label">{t('Registered students')}</p>
               <p className="admin-tile__value num">{students.length}</p>
-              <p className="admin-tile__note">{newThisYear} joined in {schoolYearLabel(year)}</p>
+              <p className="admin-tile__note">{t('{n} joined in {year}', { n: newThisYear, year: schoolYearLabel(year) })}</p>
             </GlowCard>
           </RevealItem>
           <RevealItem>
             <GlowCard className="admin-tile">
-              <p className="admin-tile__label">Quizzes to mark</p>
+              <p className="admin-tile__label">{t('Quizzes to mark')}</p>
               <p className="admin-tile__value num">{toMark}</p>
-              <p className="admin-tile__note">{toMark ? 'Written answers waiting for your points' : 'Every written answer is marked'}</p>
+              <p className="admin-tile__note">{toMark ? t('Written answers waiting for your points') : t('Every written answer is marked')}</p>
               <Link href="/admin/marking" className="admin-tile__action">
-                {toMark ? 'Mark answers' : 'Open marking'} <ArrowRight size={15} aria-hidden="true" />
+                {toMark ? t('Mark answers') : t('Open marking')} <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </GlowCard>
           </RevealItem>
           <RevealItem>
             <GlowCard className="admin-tile">
-              <p className="admin-tile__label">Summer break</p>
+              <p className="admin-tile__label">{t('Summer break')}</p>
               <p className="admin-tile__value admin-tile__value--text">
-                {formatMonthDay(settings.summerStart)} – {formatMonthDay(settings.summerEnd)}
+                {formatMonthDay(settings.summerStart, lang)} – {formatMonthDay(settings.summerEnd, lang)}
               </p>
               <Link href="/admin/settings" className="admin-tile__action">
-                Change in settings <ArrowRight size={15} aria-hidden="true" />
+                {t('Change in settings')} <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </GlowCard>
           </RevealItem>
           <RevealItem>
             <GlowCard className="admin-tile">
-              <p className="admin-tile__label">Semester two starts</p>
-              <p className="admin-tile__value admin-tile__value--text">{formatMonthDay(settings.semesterTwoStart)}</p>
-              <p className="admin-tile__note">Splits every student’s calendar</p>
+              <p className="admin-tile__label">{t('Semester two starts')}</p>
+              <p className="admin-tile__value admin-tile__value--text">{formatMonthDay(settings.semesterTwoStart, lang)}</p>
+              <p className="admin-tile__note">{t('Splits every student’s calendar')}</p>
             </GlowCard>
           </RevealItem>
         </RevealGroup>
@@ -76,18 +78,18 @@ export default async function AdminHome() {
           <GlowCard className="admin-card today">
             <div className="admin-card__bar">
               <div>
-                <h2 className="admin-card__title">Today’s lessons</h2>
-                <p className="today__date">{formatDayLong(today)}</p>
+                <h2 className="admin-card__title">{t('Today’s lessons')}</h2>
+                <p className="today__date">{formatDayLong(today, lang)}</p>
               </div>
               {lessons.length > 0 && (
                 <p className="today__count">
-                  {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'}
+                  {plural(lessons.length, 'lesson', 'lessons', lang)}
                 </p>
               )}
             </div>
             {lessons.length === 0 ? (
               <p className="admin-empty">
-                No lessons on {WEEKDAYS[weekdayMon0(today)]}s. Add lesson times on a student’s page and they show up here on the right days.
+                {t('No lessons on {day}. Add lesson times on a student’s page and they show up here on the right days.', { day: t(WEEKDAYS[weekdayMon0(today)]) })}
               </p>
             ) : (
               <ol className="today__list">
@@ -104,10 +106,10 @@ export default async function AdminHome() {
                           <span className="person__name">
                             {person.name} {person.surname}
                           </span>
-                          <span className="person__meta">Grade {person.grade}</span>
+                          <span className="person__meta">{t('Grade {n}', { n: person.grade })}</span>
                         </span>
-                        {state === 'now' && <span className="badge badge--green">Now</span>}
-                        {state === 'done' && <span className="badge">Done</span>}
+                        {state === 'now' && <span className="badge badge--green">{t('Now')}</span>}
+                        {state === 'done' && <span className="badge">{t('Done')}</span>}
                       </Link>
                     </li>
                   )
@@ -120,12 +122,12 @@ export default async function AdminHome() {
         <div className="admin-split">
           <Reveal>
             <GlowCard className="admin-card">
-              <h2 className="admin-card__title">Students by grade</h2>
+              <h2 className="admin-card__title">{t('Students by grade')}</h2>
               <ul className="grade-bars">
                 {byGrade.map((g) => (
                   <li key={g.grade}>
                     <Link href={`/admin/students?grade=${g.grade}`} className="grade-bars__row">
-                      <span className="grade-bars__label">Grade {g.grade}</span>
+                      <span className="grade-bars__label">{t('Grade {n}', { n: g.grade })}</span>
                       <span className="grade-bars__track" aria-hidden="true">
                         <span style={{ transform: `scaleX(${g.count / maxGrade})` }} />
                       </span>
@@ -140,13 +142,13 @@ export default async function AdminHome() {
           <Reveal delay={0.06}>
             <GlowCard className="admin-card">
               <div className="admin-card__bar">
-                <h2 className="admin-card__title">Newest students</h2>
+                <h2 className="admin-card__title">{t('Newest students')}</h2>
                 <Link href="/admin/students" className="admin-link">
-                  All students <ArrowRight size={16} aria-hidden="true" />
+                  {t('All students')} <ArrowRight size={16} aria-hidden="true" />
                 </Link>
               </div>
               {students.length === 0 ? (
-                <p className="admin-empty">No students yet. They appear here as soon as they register.</p>
+                <p className="admin-empty">{t('No students yet. They appear here as soon as they register.')}</p>
               ) : (
                 <ul className="person-list">
                   {students.slice(0, 5).map((s) => (
@@ -159,7 +161,7 @@ export default async function AdminHome() {
                           </span>
                           <span className="person__meta">{s.email}</span>
                         </span>
-                        <span className="badge badge--blue">Grade {s.grade}</span>
+                        <span className="badge badge--blue">{t('Grade {n}', { n: s.grade })}</span>
                       </Link>
                     </li>
                   ))}

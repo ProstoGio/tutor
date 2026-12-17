@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import { titled } from '@/lib/server/prefs'
 import { notFound } from 'next/navigation'
 import { AttemptReview } from '@/components/attempt/AttemptReview'
 import { QuizAttempt } from '@/components/attempt/QuizAttempt'
@@ -6,7 +6,7 @@ import { QuizStart } from '@/components/attempt/QuizStart'
 import { readOwnAttempt, readQuizPage } from '@/lib/server/attempts'
 import { studentPage } from '@/lib/server/session'
 
-export const metadata: Metadata = { title: 'Quiz' }
+export const generateMetadata = () => titled('Quiz')
 
 /* One page per quiz, in whichever state the student's attempt is: ready to start, running, or
    finished (results + review). Everything is decided on the server from the session's uid and grade:

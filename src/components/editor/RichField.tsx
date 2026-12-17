@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '@/components/LangProvider'
 import { Extension, type Editor } from '@tiptap/core'
 import Bold from '@tiptap/extension-bold'
 import Document from '@tiptap/extension-document'
@@ -276,6 +277,7 @@ function MathPanel({
   onRemove: () => void
   onActivate: (el: HTMLInputElement) => void
 }) {
+  const t = useT()
   const input = useRef<HTMLInputElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const preview = useMemo(() => renderPreview(toLatex(edit.draft)), [edit.draft])
@@ -295,7 +297,7 @@ function MathPanel({
       ref={panel}
       className="mp"
       role="dialog"
-      aria-label="Edit formula"
+      aria-label={t('Edit formula')}
       style={{ top: edit.top, left: edit.left }}
       onBlur={(e) => {
         // Leaving the panel (not to one of its own buttons) keeps the formula as typed.
@@ -309,8 +311,8 @@ function MathPanel({
         value={edit.draft}
         spellCheck={false}
         autoComplete="off"
-        placeholder="e.g. 10^2, v_0, a/b, sqrt(2gh), alpha"
-        aria-label="Formula"
+        placeholder={t('e.g. 10^2, v_0, a/b, sqrt(2gh), alpha')}
+        aria-label={t('Formula')}
         onFocus={(e) => onActivate(e.currentTarget)}
         onChange={(e) => onDraft(e.target.value)}
         onKeyDown={(e) => {
@@ -330,16 +332,16 @@ function MathPanel({
         ) : preview.error ? (
           <span className="mp__error">{preview.error}</span>
         ) : (
-          <span className="mp__hint">Type the formula; it appears here as it will look.</span>
+          <span className="mp__hint">{t('Type the formula; it appears here as it will look.')}</span>
         )}
       </div>
       <div className="mp__foot">
-        <span className="mp__keys">Enter to finish · Esc to cancel</span>
-        <button type="button" className="mp__btn mp__btn--ghost" onClick={onRemove} aria-label="Remove formula" title="Remove formula">
+        <span className="mp__keys">{t('Enter to finish · Esc to cancel')}</span>
+        <button type="button" className="mp__btn mp__btn--ghost" onClick={onRemove} aria-label={t('Remove formula')} title={t('Remove formula')}>
           <Trash2 size={15} aria-hidden="true" />
         </button>
         <button type="button" className="mp__btn" onClick={onDone}>
-          <Check size={15} aria-hidden="true" /> Done
+          <Check size={15} aria-hidden="true" /> {t('Done')}
         </button>
       </div>
     </div>

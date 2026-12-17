@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '@/components/LangProvider'
 import {
   CalendarDays,
   ChartNoAxesColumn,
@@ -53,6 +54,7 @@ const TABS: { id: 'students' | 'tutor'; label: string; features: Feature[] }[] =
 
 /** Audience switcher: an accessible tablist with a sliding glass pill and a staggered card grid. */
 export function FeatureTabs() {
+  const tr = useT()
   const [active, setActive] = useState(0)
   const baseId = useId()
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -70,7 +72,7 @@ export function FeatureTabs() {
 
   return (
     <div className="ftabs">
-      <div className="ftabs__list" role="tablist" aria-label="Features by audience" onKeyDown={onKeyDown}>
+      <div className="ftabs__list" role="tablist" aria-label={tr('Features by audience')} onKeyDown={onKeyDown}>
         {TABS.map((t, i) => (
           <button
             key={t.id}
@@ -87,7 +89,7 @@ export function FeatureTabs() {
             onClick={() => setActive(i)}
           >
             {i === active && <motion.span layoutId={`${baseId}-pill`} className="ftabs__pill" transition={{ type: 'spring', stiffness: 380, damping: 32 }} />}
-            <span className="ftabs__label">{t.label}</span>
+            <span className="ftabs__label">{tr(t.label)}</span>
           </button>
         ))}
       </div>
@@ -118,8 +120,8 @@ export function FeatureTabs() {
                   <span className="feature-card__icon" aria-hidden="true">
                     <f.icon size={20} />
                   </span>
-                  <h3 className="feature-card__title">{f.title}</h3>
-                  <p className="feature-card__body">{f.body}</p>
+                  <h3 className="feature-card__title">{tr(f.title)}</h3>
+                  <p className="feature-card__body">{tr(f.body)}</p>
                 </GlowCard>
               </motion.li>
             ))}

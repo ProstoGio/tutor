@@ -1,3 +1,4 @@
+import { tx } from '../tx'
 import Link from 'next/link'
 import type { ComponentProps, ReactNode } from 'react'
 
@@ -38,7 +39,7 @@ export function Button({ variant, size, block, icon, iconOnly, loading, loadingT
       {...rest}
     >
       {loading ? <span className="spinner" aria-hidden="true" /> : icon}
-      {loading && loadingText ? loadingText : children}
+      {tx(loading && loadingText ? loadingText : children)}
     </button>
   )
 }
@@ -49,7 +50,7 @@ export function ButtonLink({ variant, size, block, icon, iconOnly, children, cla
   return (
     <Link className={cls({ variant, size, block, iconOnly }, className)} {...rest}>
       {icon}
-      {children}
+      {tx(children)}
     </Link>
   )
 }

@@ -14,3 +14,8 @@ export const getPrefs = cache(async (): Promise<{ lang: Lang; theme: Theme | nul
 export async function getT(): Promise<T> {
   return makeT((await getPrefs()).lang)
 }
+
+/** Page metadata with a translated tab title: `export const generateMetadata = () => titled('Quizzes')`. */
+export async function titled(title: string): Promise<{ title: string }> {
+  return { title: (await getT())(title) }
+}

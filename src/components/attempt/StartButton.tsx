@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '@/components/LangProvider'
 import { ArrowRight } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -8,7 +9,8 @@ import { Alert } from '../ui/State'
 
 /** Starts the timer on the server, then opens the quiz. Starting only ever happens on this click,
  *  never by opening a link (links can be prefetched). Pressing it twice opens the same attempt. */
-export function StartButton({ quizId, label = 'Start quiz' }: { quizId: string; label?: string }) {
+export function StartButton({ quizId, label }: { quizId: string; label?: string }) {
+  const t = useT()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -31,9 +33,9 @@ export function StartButton({ quizId, label = 'Start quiz' }: { quizId: string; 
 
   return (
     <div className="start">
-      {error && <Alert tone="error" live>{error}</Alert>}
+      {error && <Alert tone="error" live>{t(error)}</Alert>}
       <Button variant="primary" size="lg" block onClick={start} loading={busy} loadingText="Starting">
-        {label}
+        {label ?? t('Start quiz')}
         <ArrowRight size={18} aria-hidden="true" className="btn__arrow" />
       </Button>
     </div>

@@ -1,4 +1,6 @@
 'use client'
+import { plural } from '@/lib/activity'
+import { useLang, useT } from '@/components/LangProvider'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowRight, Check, CircleCheck, Clock, ListChecks, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -20,22 +22,25 @@ import { QuizDetails } from './QuizDetails'
 const pill = { type: 'spring', stiffness: 420, damping: 34 } as const
 
 function StateIcon({ quiz }: { quiz: QuizListItem }) {
+  const t = useT()
   if (quiz.state === 'completed')
     return (
-      <span className="qrow__icon qrow__icon--done" aria-label="Completed">
+      <span className="qrow__icon qrow__icon--done" aria-label={t('Completed')}>
         <Check size={16} strokeWidth={3} aria-hidden="true" />
       </span>
     )
   if (quiz.state === 'in-progress')
     return (
-      <span className="qrow__icon qrow__icon--active" aria-label="In progress">
+      <span className="qrow__icon qrow__icon--active" aria-label={t('In progress')}>
         <span className="qd__pulse" aria-hidden="true" />
       </span>
     )
-  return <span className="qrow__icon" aria-label="Not started" />
+  return <span className="qrow__icon" aria-label={t('Not started')} />
 }
 
 function QuizRow({ quiz, serverNow, onOpen }: { quiz: QuizListItem; serverNow: string; onOpen: () => void }) {
+  const t = useT()
+  const lang = useLang()
   return (
     <motion.li
       layout="position"
@@ -47,15 +52,15 @@ function QuizRow({ quiz, serverNow, onOpen }: { quiz: QuizListItem; serverNow: s
       <button type="button" className={`qrow qrow--${quiz.state}`} onClick={onOpen} aria-haspopup="dialog">
         <StateIcon quiz={quiz} />
         <span className="qrow__main">
-          <span className="qrow__title num">{quizTitle(quiz.number)}</span>
+          <span className="qrow__title num">{quizTitle(quiz.number, lang)}</span>
           <span className="qrow__topic">
-            {quiz.topicName}
-            <span className="qrow__subs">{quiz.subtopicNames.join(', ')}</span>
+            {t(quiz.topicName)}
+            <span className="qrow__subs">{quiz.subtopicNames.map((n) => t(n)).join(', ')}</span>
           </span>
         </span>
         <span className="qrow__facts">
           <span>
-            <Clock size={14} aria-hidden="true" /> {quiz.durationMin} min
+            <Clock size={14} aria-hidden="true" /> {t('{n} min', { n: quiz.durationMin })}
           </span>
           <span>
             <ListChecks size={14} aria-hidden="true" /> {quiz.questionCount}
@@ -64,7 +69,7 @@ function QuizRow({ quiz, serverNow, onOpen }: { quiz: QuizListItem; serverNow: s
         <span className="qrow__end">
           {quiz.state === 'completed' &&
             (quiz.scorePct === null ? (
-              <span className="badge badge--amber">Awaiting review</span>
+              <span className="badge badge--amber">{t('Awaiting review')}</span>
             ) : (
               <span className="badge badge--green">
                 <CircleCheck size={13} aria-hidden="true" /> {Math.round(quiz.scorePct)}%
@@ -73,7 +78,7 @@ function QuizRow({ quiz, serverNow, onOpen }: { quiz: QuizListItem; serverNow: s
           {quiz.state === 'in-progress' && quiz.deadline && <Countdown className="qrow__timer num" deadline={quiz.deadline} serverNow={serverNow} />}
           {quiz.state === 'not-started' && (
             <span className="qrow__go">
-              Details <ArrowRight size={16} aria-hidden="true" />
+              {t('Details')} <ArrowRight size={16} aria-hidden="true" />
             </span>
           )}
         </span>
@@ -97,6 +102,8 @@ export function Quizset({
   initialFilters: QuizFilters
   serverNow: string
 }) {
+  const lang = useLang()
+  const t = useT()
   const [filters, setFilters] = useState(initialFilters)
   const [openId, setOpenId] = useState<string | null>(null)
 
@@ -122,14 +129,14 @@ export function Quizset({
     <div className="qs">
       <header className="qs__head">
         <div>
-          <h1 className="qs__title">Quizzes</h1>
-          <p className="qs__lede">Grade {grade}. Pick any quiz and start whenever you like.</p>
+          <h1 className="qs__title">{t('Quizzes')}</h1>
+          <p className="qs__lede">{t('Grade {n}. Pick any quiz and start whenever you like.', { n: grade })}</p>
         </div>
         {stats.total > 0 && (
-          <div className="qs__progress" aria-label={`${stats.done} of ${stats.total} quizzes completed`}>
+          <div className="qs__progress" aria-label={t('{done} of {total} quizzes completed', { done: stats.done, total: stats.total })}>
             <p>
               <span className="qs__progress-num num">{stats.done}</span>
-              <span className="qs__progress-of num"> / {stats.total}</span> completed
+              <span className="qs__progress-of num"> / {stats.total}</span> {t('completed')}
             </p>
             <span className="qs__bar" aria-hidden="true">
               <motion.span
@@ -146,30 +153,30 @@ export function Quizset({
                 transition={{ type: 'spring', stiffness: 120, damping: 22, delay: 0.1 }}
               />
             </span>
-            {stats.active > 0 && <p className="qs__progress-note">{stats.active} in progress</p>}
+            {stats.active > 0 && <p className="qs__progress-note">{t('{n} in progress', { n: stats.active })}</p>}
           </div>
         )}
       </header>
 
       <div className="qs__body">
-        <aside className="qs__topics glow-card" aria-label="Topics">
-          <p className="qs__aside-title">Topics</p>
+        <aside className="qs__topics glow-card" aria-label={t('Topics')}>
+          <p className="qs__aside-title">{t('Topics')}</p>
           <ul className="topic-list">
-            {[{ id: null, name: 'All topics', count: quizzes.length }, ...topics.map((t) => ({ id: t.id, name: t.name, count: counts.topics.get(t.id) ?? 0 }))].map(
-              (t) => {
-                const active = filters.topicId === t.id
+            {[{ id: null, name: 'All topics', count: quizzes.length }, ...topics.map((tp) => ({ id: tp.id, name: tp.name, count: counts.topics.get(tp.id) ?? 0 }))].map(
+              (tp) => {
+                const active = filters.topicId === tp.id
                 return (
-                  <li key={t.id ?? 'all'}>
+                  <li key={tp.id ?? 'all'}>
                     <button
                       type="button"
                       className="topic-list__item"
                       aria-pressed={active}
-                      data-empty={t.count === 0 || undefined}
-                      onClick={() => apply({ ...filters, topicId: t.id, subtopicIds: [] })}
+                      data-empty={tp.count === 0 || undefined}
+                      onClick={() => apply({ ...filters, topicId: tp.id, subtopicIds: [] })}
                     >
                       {active && <motion.span layoutId="topic-pill" className="topic-list__pill" transition={pill} aria-hidden="true" />}
-                      <span className="topic-list__name">{t.name}</span>
-                      <span className="topic-list__count num">{t.count}</span>
+                      <span className="topic-list__name">{t(tp.name)}</span>
+                      <span className="topic-list__count num">{tp.count}</span>
                     </button>
                   </li>
                 )
@@ -178,7 +185,7 @@ export function Quizset({
           </ul>
         </aside>
 
-        <section className="qs__main" aria-label="Quiz list">
+        <section className="qs__main" aria-label={t('Quiz list')}>
           <AnimatePresence initial={false} mode="popLayout">
             {topic && topic.subtopics.length > 0 && (
               <motion.div
@@ -199,7 +206,7 @@ export function Quizset({
                     return (
                       <button key={s.id} type="button" className="subchip" aria-pressed={on} onClick={() => toggleSub(s.id)} data-empty={n === 0 || undefined}>
                         {on && <Check size={14} strokeWidth={3} aria-hidden="true" />}
-                        {s.name}
+                        {t(s.name)}
                         <span className="subchip__count num">{n}</span>
                       </button>
                     )
@@ -210,22 +217,22 @@ export function Quizset({
           </AnimatePresence>
 
           <div className="qs__toolbar">
-            <div className="years" role="group" aria-label="Filter by status">
+            <div className="years" role="group" aria-label={t('Filter by status')}>
               {STATE_FILTERS.map((s) => {
                 const active = filters.state === s.value
                 return (
                   <button key={s.value} type="button" className="years__option" aria-pressed={active} onClick={() => apply({ ...filters, state: s.value })}>
                     {active && <motion.span layoutId="state-pill" className="years__pill" transition={pill} aria-hidden="true" />}
-                    <span className="years__label">{s.label}</span>
+                    <span className="years__label">{t(s.label)}</span>
                   </button>
                 )
               })}
             </div>
             <p className="qs__count" aria-live="polite">
-              {shown.length === 1 ? '1 quiz' : `${shown.length} quizzes`}
+              {plural(shown.length, 'quiz', 'quizzes', lang)}
               {filtered && (
                 <button type="button" className="qs__clear" onClick={() => apply(NO_FILTERS)}>
-                  <X size={14} aria-hidden="true" /> Clear filters
+                  <X size={14} aria-hidden="true" /> {t('Clear filters')}
                 </button>
               )}
             </p>
@@ -233,15 +240,15 @@ export function Quizset({
 
           {quizzes.length === 0 ? (
             <div className="qs__empty glow-card">
-              <p className="qs__empty-title">No quizzes for grade {grade} yet</p>
-              <p>Your tutor adds them here. When one is published it appears in this list straight away.</p>
+              <p className="qs__empty-title">{t('No quizzes for grade {n} yet', { n: grade })}</p>
+              <p>{t('Your tutor adds them here. When one is published it appears in this list straight away.')}</p>
             </div>
           ) : shown.length === 0 ? (
             <div className="qs__empty glow-card">
-              <p className="qs__empty-title">No quizzes match these filters</p>
-              <p>Try another topic or status.</p>
+              <p className="qs__empty-title">{t('No quizzes match these filters')}</p>
+              <p>{t('Try another topic or status.')}</p>
               <button type="button" className="btn btn--sm" onClick={() => apply(NO_FILTERS)}>
-                Clear filters
+                {t('Clear filters')}
               </button>
             </div>
           ) : (

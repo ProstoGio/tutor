@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import { Providers } from '@/components/Providers'
 import { getPrefs } from '@/lib/server/prefs'
-import { georgian, plex, stix } from './fonts'
+import { georgian, georgianSerif, plex, stix } from './fonts'
 import './globals.css'
 import '@/components/ui/ui.css'
 
@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html
       lang={lang}
       data-theme={theme ?? undefined}
-      className={`${plex.variable} ${stix.variable} ${georgian.variable}`}
+      className={`${plex.variable} ${stix.variable} ${georgian.variable} ${georgianSerif.variable}`}
       suppressHydrationWarning
     >
       <head>

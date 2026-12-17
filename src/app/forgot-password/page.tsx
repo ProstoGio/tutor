@@ -1,8 +1,8 @@
-import type { Metadata } from 'next'
+import { titled } from '@/lib/server/prefs'
 import { AuthLayout } from '@/components/auth/AuthLayout'
 import { ForgotPasswordForm } from '@/components/auth/ForgotPasswordForm'
 
-export const metadata: Metadata = { title: 'Reset password' }
+export const generateMetadata = () => titled('Reset password')
 
 export default function ForgotPasswordPage() {
   return (

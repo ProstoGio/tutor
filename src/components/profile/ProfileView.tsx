@@ -1,4 +1,5 @@
 'use client'
+import { useLang, useT } from '@/components/LangProvider'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition, type ReactNode } from 'react'
 import { buildCalendar, countsByDay, plural, summarizeYear, type ActivityItem } from '@/lib/activity'
@@ -32,6 +33,8 @@ export interface ProfileViewProps {
  *  picking a day only filters what is already here. */
 export function ProfileView(props: ProfileViewProps) {
   const { person, years, yearId, yearGrade, isCurrentYear, settings, today, activity, viewer = 'self', aside } = props
+  const t = useT()
+  const lang = useLang()
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [selection, setSelection] = useState<{ year: SchoolYearId; day: DayKey } | null>(null)
@@ -49,14 +52,14 @@ export function ProfileView(props: ProfileViewProps) {
     <div className="profile container">
       <Reveal className="who">
         <div className="who__avatar">
-          <StudentAvatar size={72} label="Student avatar" />
+          <StudentAvatar size={72} label={t('Student avatar')} />
         </div>
         <div className="who__text">
           <h1 className="who__name">
             {person.name} {person.surname}
           </h1>
           <p className="who__meta">
-            <span>Grade {person.grade}</span>
+            <span>{t('Grade {n}', { n: person.grade })}</span>
             <span>{person.email}</span>
           </p>
         </div>
@@ -64,7 +67,7 @@ export function ProfileView(props: ProfileViewProps) {
           <span className="who__rating-value num">
             <CountUp value={summary.rating} />
           </span>
-          <span className="who__rating-label">rating in {yearLabel}</span>
+          <span className="who__rating-label">{t('rating in {year}', { year: yearLabel })}</span>
         </div>
       </Reveal>
       {aside}
@@ -73,15 +76,15 @@ export function ProfileView(props: ProfileViewProps) {
         <div className="profile__bar">
           <div>
             <h2 id="activity-title" className="profile__h2">
-              Activity
+              {t('Activity')}
             </h2>
             <p className="profile__lede">
               {[
-                `${yearLabel}${isCurrentYear ? ' (this school year)' : ''}`,
-                yearGrade ? `grade ${yearGrade}` : null,
+                `${yearLabel}${isCurrentYear ? ` (${t('this school year')})` : ''}`,
+                yearGrade ? t('grade {n}', { n: yearGrade }) : null,
                 summary.completed
-                  ? `${plural(summary.completed, 'quiz', 'quizzes')} on ${plural(summary.activeDays, 'day')}`
-                  : 'no quizzes finished yet',
+                  ? t('{quizzes} on {days}', { quizzes: plural(summary.completed, 'quiz', 'quizzes', lang), days: plural(summary.activeDays, 'day', undefined, lang) })
+                  : t('no quizzes finished yet'),
               ]
                 .filter(Boolean)
                 .join(', ')}
@@ -94,7 +97,7 @@ export function ProfileView(props: ProfileViewProps) {
           <div className="cal-card glow-card" key={yearId}>
             <ActivityCalendar
               blocks={blocks}
-              label={`Activity calendar, ${yearLabel}`}
+              label={t('Activity calendar, {year}', { year: yearLabel })}
               selected={day}
               onSelect={(d) => setSelection(d ? { year: yearId, day: d } : null)}
             />
@@ -108,9 +111,9 @@ export function ProfileView(props: ProfileViewProps) {
         <div className="profile__bar">
           <div>
             <h2 id="stats-title" className="profile__h2">
-              Statistics
+              {t('Statistics')}
             </h2>
-            <p className="profile__lede">From every quiz {viewer === 'self' ? 'you' : person.name} finished in {yearLabel}</p>
+            <p className="profile__lede">{viewer === 'self' ? t('From every quiz you finished in {year}', { year: yearLabel }) : t('From every quiz {name} finished in {year}', { name: person.name, year: yearLabel })}</p>
           </div>
         </div>
         <StatsPanel key={`stats-${yearId}`} s={summary} yearLabel={yearLabel} viewer={viewer} />

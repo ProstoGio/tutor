@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '@/components/LangProvider'
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -15,6 +16,7 @@ const sessionErrors: Record<string, string> = {
 }
 
 export function LoginForm({ notice }: { notice?: string }) {
+  const t = useT()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -69,9 +71,9 @@ export function LoginForm({ notice }: { notice?: string }) {
         Sign in
       </Button>
       <div className="auth__links">
-        <Link href="/forgot-password">Forgot password?</Link>
+        <Link href="/forgot-password">{t('Forgot password?')}</Link>
         <span>
-          New here? <Link href="/register">Create an account</Link>
+          {t('New here?')} <Link href="/register">{t('Create an account')}</Link>
         </span>
       </div>
     </form>

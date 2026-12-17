@@ -752,6 +752,7 @@ a.att-list__row:focus-visible {
 
 .tools-card {
   display: grid;
+  align-content: start;
   gap: var(--s-4);
   padding: var(--s-5);
 }
@@ -804,7 +805,8 @@ a.att-list__row:focus-visible {
 
 .slot {
   display: grid;
-  grid-template-columns: minmax(7.5rem, 1fr) 6.5rem auto 6.5rem auto;
+  /* Time boxes fit a 12-hour browser's “04:00 PM” as well as 24-hour “16:00”. */
+  grid-template-columns: minmax(9rem, 1.3fr) minmax(6.5rem, 1fr) auto minmax(6.5rem, 1fr) auto;
   align-items: center;
   gap: var(--s-2);
 }

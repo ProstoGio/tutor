@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '@/components/LangProvider'
 import { motion, useReducedMotion } from 'motion/react'
 
 /* The landing page's one orchestrated moment: projectiles traced on graph paper land on squares of an
@@ -36,13 +37,14 @@ const THROWS = [
 const fill = ['transparent', 'var(--act-1)', 'var(--act-2)', 'var(--act-3)']
 
 export function HeroPlot() {
+  const t = useT()
   const reduce = useReducedMotion()
   const step = 0.85
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="hero-plot" role="img" aria-labelledby="hero-plot-title">
       <title id="hero-plot-title">
-        Projectile trajectories on graph paper, each landing on a day of an activity calendar and turning it green
+        {t('Projectile trajectories on graph paper, each landing on a day of an activity calendar and turning it green')}
       </title>
       <defs>
         <pattern id="minor" width="12" height="12" patternUnits="userSpaceOnUse">
@@ -148,13 +150,13 @@ export function HeroPlot() {
       {/* Legend */}
       <g transform={`translate(${GRID.x} ${H - 14})`} className="hero-plot__legend">
         <text x="0" y="0">
-          Less
+          {t('Less')}
         </text>
         {fill.map((f, i) => (
           <rect key={i} x={34 + i * 16} y="-10" width="12" height="12" rx="2.5" fill={f} stroke={i === 0 ? 'var(--rule)' : 'none'} />
         ))}
         <text x={34 + 4 * 16 + 4} y="0">
-          More
+          {t('More')}
         </text>
       </g>
     </svg>

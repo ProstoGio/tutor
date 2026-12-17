@@ -1,11 +1,11 @@
-import type { Metadata } from 'next'
+import { titled } from '@/lib/server/prefs'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { AuthLayout } from '@/components/auth/AuthLayout'
 import { LoginForm } from '@/components/auth/LoginForm'
 import { getSession } from '@/lib/server/session'
 
-export const metadata: Metadata = { title: 'Sign in' }
+export const generateMetadata = () => titled('Sign in')
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await connection()

@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '@/components/LangProvider'
 import { sendPasswordResetEmail } from 'firebase/auth'
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
@@ -8,6 +9,7 @@ import { TextField } from '../ui/Field'
 import { Alert } from '../ui/State'
 
 export function ForgotPasswordForm() {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -40,10 +42,9 @@ export function ForgotPasswordForm() {
     return (
       <div className="auth__form">
         <Alert tone="success" live>
-          If an account exists for <strong>{sentTo}</strong>, a link to choose a new password is on its way. Check your spam folder if it
-          doesn’t arrive within a few minutes.
+          {t('If an account exists for {email}, a link to choose a new password is on its way. Check your spam folder if it doesn’t arrive within a few minutes.', { email: sentTo })}
         </Alert>
-        <Link href="/login">Back to sign in</Link>
+        <Link href="/login">{t('Back to sign in')}</Link>
       </div>
     )
   }
@@ -60,7 +61,7 @@ export function ForgotPasswordForm() {
         Send reset link
       </Button>
       <div className="auth__links">
-        <Link href="/login">Back to sign in</Link>
+        <Link href="/login">{t('Back to sign in')}</Link>
       </div>
     </form>
   )

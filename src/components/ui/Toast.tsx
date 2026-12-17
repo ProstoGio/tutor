@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '../LangProvider'
 import { X } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
@@ -15,6 +16,7 @@ const ToastContext = createContext<(message: string, tone?: Tone) => void>(() =>
 export const useToast = () => useContext(ToastContext)
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const tr = useT()
   const [items, setItems] = useState<ToastItem[]>([])
   const reduce = useReducedMotion()
 
@@ -47,8 +49,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               exit={{ opacity: 0, transition: { duration: 0.12 } }}
               transition={{ type: 'spring', stiffness: 500, damping: 40 }}
             >
-              <span>{t.message}</span>
-              <button type="button" onClick={() => dismiss(t.id)} aria-label="Dismiss">
+              <span>{tr(t.message)}</span>
+              <button type="button" onClick={() => dismiss(t.id)} aria-label={tr('Dismiss')}>
                 <X size={16} aria-hidden="true" />
               </button>
             </motion.div>

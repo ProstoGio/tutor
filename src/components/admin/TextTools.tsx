@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '@/components/LangProvider'
 import { AnimatePresence, motion } from 'motion/react'
 import { Bold, CircleHelp, List, ListOrdered, NotebookPen, Radical, Sigma, SquareFunction } from 'lucide-react'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
@@ -27,14 +28,15 @@ function Tool({
   children: ReactNode
   wide?: boolean
 }) {
+  const t = useT()
   return (
     <button
       type="button"
       className={`tt__btn${wide ? ' tt__btn--wide' : ''}`}
-      aria-label={label}
+      aria-label={t(label)}
       aria-pressed={pressed}
       aria-keyshortcuts={keys}
-      title={keys ? `${label} (${keys})` : label}
+      title={keys ? `${t(label)} (${keys})` : t(label)}
       disabled={disabled}
       // Keep focus (and the selection) in the text field.
       onMouseDown={(e) => e.preventDefault()}
@@ -46,6 +48,7 @@ function Tool({
 }
 
 function Keys({ syms, onPick }: { syms: Sym[]; onPick: (s: Sym) => void }) {
+  const t = useT()
   return (
     <div className="tt__keys">
       {syms.map((s) => (
@@ -53,8 +56,8 @@ function Keys({ syms, onPick }: { syms: Sym[]; onPick: (s: Sym) => void }) {
           key={s.name}
           type="button"
           className="tt__key"
-          title={s.hint ? `${s.name}: ${s.hint}` : s.name}
-          aria-label={s.hint ? `${s.name}, ${s.hint}` : s.name}
+          title={s.hint ? `${t(s.name)}: ${t(s.hint)}` : t(s.name)}
+          aria-label={s.hint ? `${t(s.name)}, ${t(s.hint)}` : t(s.name)}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onPick(s)}
         >
@@ -73,6 +76,7 @@ function useModKey() {
 }
 
 export function TextTools({ getTarget, kind }: { getTarget: () => Target | null; kind: FieldKind }) {
+  const t = useT()
   const [panel, setPanel] = useState<Panel>(null)
   const MOD = useModKey()
   const run = (a: ToolAction) => {
@@ -83,12 +87,12 @@ export function TextTools({ getTarget, kind }: { getTarget: () => Target | null;
   const toggle = (p: Panel) => setPanel((cur) => (cur === p ? null : p))
 
   return (
-    <div className="tt" role="toolbar" aria-label="Text tools" onKeyDown={(e) => e.key === 'Escape' && setPanel(null)}>
+    <div className="tt" role="toolbar" aria-label={t('Text tools')} onKeyDown={(e) => e.key === 'Escape' && setPanel(null)}>
       <div className="tt__row">
         <div className="tt__group">
           <Tool label="Make formula" keys={`${MOD}+M`} onRun={() => run('formula')} disabled={!can('formula')} wide>
             <SquareFunction size={17} aria-hidden="true" />
-            <span>Formula</span>
+            <span>{t('Formula')}</span>
           </Tool>
           <Tool label="Formula on its own line" keys={`${MOD}+Shift+M`} onRun={() => run('display')} disabled={!can('display')}>
             <Sigma size={17} aria-hidden="true" />
@@ -121,11 +125,11 @@ export function TextTools({ getTarget, kind }: { getTarget: () => Target | null;
         <div className="tt__group">
           <Tool label="Greek letters" onRun={() => toggle('greek')} pressed={panel === 'greek'} wide>
             <span className="tt__txt">αβ</span>
-            <span>Greek</span>
+            <span>{t('Greek')}</span>
           </Tool>
           <Tool label="Symbols" onRun={() => toggle('symbols')} pressed={panel === 'symbols'} wide>
             <span className="tt__txt">±≈</span>
-            <span>Symbols</span>
+            <span>{t('Symbols')}</span>
           </Tool>
         </div>
         <div className="tt__group">
@@ -140,7 +144,7 @@ export function TextTools({ getTarget, kind }: { getTarget: () => Target | null;
           </Tool>
           <Tool label="Given / Find layout" onRun={() => run('given')} disabled={!can('given')} wide>
             <NotebookPen size={17} aria-hidden="true" />
-            <span>Given / Find</span>
+            <span>{t('Given / Find')}</span>
           </Tool>
         </div>
         <Tool label="How formulas work" onRun={() => toggle('help')} pressed={panel === 'help'}>
@@ -162,23 +166,23 @@ export function TextTools({ getTarget, kind }: { getTarget: () => Target | null;
               <>
                 <Keys syms={GREEK_LOWER} onPick={(sym) => run({ sym })} />
                 <Keys syms={GREEK_UPPER} onPick={(sym) => run({ sym })} />
-                <p className="tt__note">Hover a letter to see what it usually stands for.</p>
+                <p className="tt__note">{t('Hover a letter to see what it usually stands for.')}</p>
               </>
             )}
             {panel === 'symbols' && <Keys syms={SYMBOLS} onPick={(sym) => run({ sym })} />}
             {panel === 'help' && (
               <div className="tt__help">
                 <p>
-                  Type a formula the way you would on paper, select it and press <strong>Formula</strong> ({MOD}+M). It becomes a typeset formula:
+                  {t('Type a formula the way you would on paper, select it and press Formula ({keys}). It becomes a typeset formula:', { keys: `${MOD}+M` })}
                 </p>
                 <dl>
                   <div>
                     <dt>10^2, x^-1</dt>
-                    <dd>powers</dd>
+                    <dd>{t('powers')}</dd>
                   </div>
                   <div>
                     <dt>v_0, F_net</dt>
-                    <dd>indices</dd>
+                    <dd>{t('indices')}</dd>
                   </div>
                   <div>
                     <dt>3x10^8</dt>
@@ -186,15 +190,15 @@ export function TextTools({ getTarget, kind }: { getTarget: () => Target | null;
                   </div>
                   <div>
                     <dt>a/b, (a+b)/2</dt>
-                    <dd>fractions</dd>
+                    <dd>{t('fractions')}</dd>
                   </div>
                   <div>
                     <dt>sqrt(2gh)</dt>
-                    <dd>roots</dd>
+                    <dd>{t('roots')}</dd>
                   </div>
                   <div>
                     <dt>alpha, Delta t</dt>
-                    <dd>Greek letters</dd>
+                    <dd>{t('Greek letters')}</dd>
                   </div>
                   <div>
                     <dt>&lt;= &gt;= != +- -&gt;</dt>
@@ -206,8 +210,7 @@ export function TextTools({ getTarget, kind }: { getTarget: () => Target | null;
                   </div>
                 </dl>
                 <p>
-                  Click a formula to change it. You can also type it between dollar signs, like $10^2$, and it turns into a formula as you close it. Outside
-                  formulas, x² and x₀ make real small digits.
+                  {t('Click a formula to change it. You can also type it between dollar signs, like $10^2$, and it turns into a formula as you close it. Outside formulas, x² and x₀ make real small digits.')}
                 </p>
               </div>
             )}

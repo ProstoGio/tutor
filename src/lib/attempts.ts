@@ -11,6 +11,7 @@
 
    The deadline is set from the server clock when the attempt starts; the browser only draws it. */
 
+import type { Lang } from './i18n'
 import { scoreAttempt } from './grading'
 import type { AnswerValue, PublicQuestion, Question, QuestionResult } from './schema'
 
@@ -190,19 +191,20 @@ export function toReviewQuestion(q: Question, answer: AnswerValue | undefined, r
 }
 
 /** "12 min 5 s", "45 s", "1 h 3 min". */
-export function formatDuration(totalSec: number): string {
+export function formatDuration(totalSec: number, lang: Lang = 'en'): string {
   const s = Math.max(0, Math.round(totalSec))
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
   const sec = s % 60
-  if (h) return m ? `${h} h ${m} min` : `${h} h`
-  if (m) return sec ? `${m} min ${sec} s` : `${m} min`
-  return `${sec} s`
+  const [H, M, S] = lang === 'ka' ? ['სთ', 'წთ', 'წმ'] : ['h', 'min', 's']
+  if (h) return m ? `${h} ${H} ${m} ${M}` : `${h} ${H}`
+  if (m) return sec ? `${m} ${M} ${sec} ${S}` : `${m} ${M}`
+  return `${sec} ${S}`
 }
 
 /** "±0.1" / "±2 %" for the review of a numeric answer. */
-export function toleranceLabel(t: { abs?: number; rel?: number } | undefined): string | null {
+export function toleranceLabel(t: { abs?: number; rel?: number } | undefined, lang: Lang = 'en'): string | null {
   if (!t) return null
   const parts = [t.abs ? `±${t.abs}` : null, t.rel ? `±${Math.round(t.rel * 1000) / 10}%` : null].filter(Boolean)
-  return parts.length ? parts.join(' or ') : null
+  return parts.length ? parts.join(lang === 'ka' ? ' ან ' : ' or ') : null
 }

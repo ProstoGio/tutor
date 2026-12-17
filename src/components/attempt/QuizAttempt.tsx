@@ -1,4 +1,5 @@
 'use client'
+import { useLang, useT } from '@/components/LangProvider'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, CloudOff, LoaderCircle, Send, Timer } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -21,6 +22,8 @@ const SAVE_DELAY = 800
 /** The timed quiz: one question at a time, a navigator, the timer, autosave and submission.
  *  The server owns the deadline and the grading; this page only draws and sends answers. */
 export function QuizAttempt({ attempt }: { attempt: LiveAttempt }) {
+  const t = useT()
+  const lang = useLang()
   const { quiz, questions, attemptId } = attempt
   const router = useRouter()
   const reduce = useReducedMotion()
@@ -142,13 +145,13 @@ export function QuizAttempt({ attempt }: { attempt: LiveAttempt }) {
       <div className="qa__wrap container">
         <header className="qa__head">
           <div className="qa__title">
-            <h1>{quizTitle(quiz.number)}</h1>
+            <h1>{quizTitle(quiz.number, lang)}</h1>
             <p>
-              {quiz.topicName}
-              {quiz.subtopicNames.length > 0 && <span className="qa__subs">{quiz.subtopicNames.join(', ')}</span>}
+              {t(quiz.topicName)}
+              {quiz.subtopicNames.length > 0 && <span className="qa__subs">{quiz.subtopicNames.map((n) => t(n)).join(', ')}</span>}
             </p>
           </div>
-          <div className={`qa-timer qa-timer--${urgency}`} role="timer" aria-label="Time left">
+          <div className={`qa-timer qa-timer--${urgency}`} role="timer" aria-label={t('Time left')}>
             <Timer size={18} aria-hidden="true" />
             <span className="qa-timer__digits num" suppressHydrationWarning>
               {formatCountdown(left)}
@@ -174,45 +177,45 @@ export function QuizAttempt({ attempt }: { attempt: LiveAttempt }) {
               >
                 <p className="qa-card__meta" id="qa-question-label">
                   <span className="qa-card__num">
-                    Question {index + 1}
-                    <span className="qa-card__of"> of {questions.length}</span>
+                    {t('Question {n}', { n: index + 1 })}
+                    <span className="qa-card__of"> {t('of {n}', { n: questions.length })}</span>
                   </span>
                   <span>
-                    {q.points} {q.points === 1 ? 'point' : 'points'} · {typeHint(q)}
+                    {q.points === 1 ? t('1 point') : t('{n} points', { n: q.points })} · {t(typeHint(q))}
                   </span>
                 </p>
                 <QuestionInput question={q} value={answers[q.id]} onChange={(v) => answer(q.id, v)} disabled={locked} />
               </motion.article>
             </AnimatePresence>
 
-            <nav className="qa__steps" aria-label="Question navigation">
+            <nav className="qa__steps" aria-label={t('Question navigation')}>
               <Button onClick={() => go(index - 1)} disabled={index === 0} icon={<ArrowLeft size={18} aria-hidden="true" />}>
-                Previous
+                {t('Previous')}
               </Button>
               {index < questions.length - 1 ? (
                 <Button variant="primary" onClick={() => go(index + 1)}>
-                  Next
+                  {t('Next')}
                   <ArrowRight size={18} aria-hidden="true" />
                 </Button>
               ) : (
                 <Button variant="primary" onClick={() => setConfirming(true)} disabled={locked} icon={<Send size={17} aria-hidden="true" />}>
-                  Submit quiz
+                  {t('Submit quiz')}
                 </Button>
               )}
             </nav>
           </section>
 
-          <aside className="qa__side" aria-label="Progress">
+          <aside className="qa__side" aria-label={t('Progress')}>
             <div className="qa-progress">
               <p className="qa-progress__label">
-                <span className="num">{answered}</span> of <span className="num">{questions.length}</span> answered
+                {t('{done} of {total} answered', { done: answered, total: questions.length })}
               </p>
               <span className="qa-progress__bar" aria-hidden="true">
                 <span style={{ transform: `scaleX(${questions.length ? answered / questions.length : 0})` }} />
               </span>
             </div>
 
-            <ol className="qa-nav" aria-label="Questions">
+            <ol className="qa-nav" aria-label={t('Questions')}>
               {questions.map((item, i) => {
                 const done = isAnswered(answers[item.id])
                 return (
@@ -221,7 +224,7 @@ export function QuizAttempt({ attempt }: { attempt: LiveAttempt }) {
                       type="button"
                       className={`qa-nav__dot${done ? ' is-done' : ''}${i === index ? ' is-current' : ''}`}
                       aria-current={i === index ? 'step' : undefined}
-                      aria-label={`Question ${i + 1}, ${done ? 'answered' : 'not answered'}`}
+                      aria-label={`${t('Question {n}', { n: i + 1 })}, ${done ? t('answered') : t('not answered')}`}
                       onClick={() => go(i)}
                     >
                       <span className="num">{i + 1}</span>
@@ -241,7 +244,7 @@ export function QuizAttempt({ attempt }: { attempt: LiveAttempt }) {
               disabled={locked}
               icon={<Send size={17} aria-hidden="true" />}
             >
-              Submit quiz
+              {t('Submit quiz')}
             </Button>
           </aside>
         </div>
@@ -249,9 +252,9 @@ export function QuizAttempt({ attempt }: { attempt: LiveAttempt }) {
         {submitError && (
           <div className="qa__error">
             <Alert tone="error" live>
-              {submitError}{' '}
+              {t(submitError)}{' '}
               <button type="button" className="qa__retry" onClick={() => void submit()}>
-                Try again
+                {t('Try again')}
               </button>
             </Alert>
           </div>
@@ -260,18 +263,19 @@ export function QuizAttempt({ attempt }: { attempt: LiveAttempt }) {
 
       <ConfirmDialog
         open={confirming && !timeUp}
-        title="Submit this quiz?"
-        confirmLabel="Submit"
+        title={t('Submit this quiz?')}
+        confirmLabel={t('Submit')}
         busy={submitting}
         onConfirm={() => void submit()}
         onCancel={() => setConfirming(false)}
       >
         {answered === questions.length ? (
-          <p>You answered every question. After submitting, the quiz is locked and you’ll see your results.</p>
+          <p>{t('You answered every question. After submitting, the quiz is locked and you’ll see your results.')}</p>
         ) : (
           <p>
-            <strong className="num">{questions.length - answered}</strong> of {questions.length} questions{' '}
-            {questions.length - answered === 1 ? 'is' : 'are'} still unanswered. After submitting, the quiz is locked and you can’t change your answers.
+            {questions.length - answered === 1
+              ? t('{left} of {total} questions is still unanswered. After submitting, the quiz is locked and you can’t change your answers.', { left: 1, total: questions.length })
+              : t('{left} of {total} questions are still unanswered. After submitting, the quiz is locked and you can’t change your answers.', { left: questions.length - answered, total: questions.length })}
           </p>
         )}
       </ConfirmDialog>
@@ -280,11 +284,11 @@ export function QuizAttempt({ attempt }: { attempt: LiveAttempt }) {
         <div className="qa-over" role="alertdialog" aria-modal="true" aria-labelledby="qa-over-title">
           <div className="qa-over__card">
             <Timer size={28} aria-hidden="true" />
-            <h2 id="qa-over-title">Time’s up</h2>
-            <p>{submitError ? 'Your answers are saved. Submitting didn’t go through yet.' : 'Handing in your answers…'}</p>
+            <h2 id="qa-over-title">{t('Time’s up')}</h2>
+            <p>{submitError ? t('Your answers are saved. Submitting didn’t go through yet.') : t('Handing in your answers…')}</p>
             {submitError ? (
               <Button variant="primary" onClick={() => void submit()} loading={submitting} loadingText="Submitting">
-                Try again
+                {t('Try again')}
               </Button>
             ) : (
               <LoaderCircle className="qa-over__spin" size={22} aria-hidden="true" />
@@ -297,24 +301,25 @@ export function QuizAttempt({ attempt }: { attempt: LiveAttempt }) {
 }
 
 function SaveStatus({ state }: { state: SaveState }) {
+  const t = useT()
   const content = {
     saved: (
       <>
-        <Check size={15} aria-hidden="true" /> All answers saved
+        <Check size={15} aria-hidden="true" /> {t('All answers saved')}
       </>
     ),
-    dirty: <>Saving soon…</>,
+    dirty: <>{t('Saving soon…')}</>,
     saving: (
       <>
-        <LoaderCircle className="qa-save__spin" size={15} aria-hidden="true" /> Saving…
+        <LoaderCircle className="qa-save__spin" size={15} aria-hidden="true" /> {t('Saving…')}
       </>
     ),
     error: (
       <>
-        <CloudOff size={15} aria-hidden="true" /> Not saved yet, retrying
+        <CloudOff size={15} aria-hidden="true" /> {t('Not saved yet, retrying')}
       </>
     ),
-    closed: <>Time’s up: answers are closed</>,
+    closed: <>{t('Time’s up: answers are closed')}</>,
   }[state]
   return (
     <p className={`qa-save qa-save--${state}`} role="status">

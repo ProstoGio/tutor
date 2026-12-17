@@ -523,6 +523,10 @@
   line-height: 1.1;
 }
 
+.act__counts > span {
+  white-space: nowrap;
+}
+
 .act__counts {
   color: var(--graphite);
   font-size: var(--t-xs);
@@ -675,9 +679,12 @@
 }
 
 .ring__label {
+  max-width: 72%;
   margin-top: var(--s-1);
   color: var(--graphite);
   font-size: var(--t-xs);
+  line-height: 1.25;
+  text-align: center;
 }
 
 .answers__list {

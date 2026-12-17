@@ -1,4 +1,5 @@
 'use client'
+import { useLang, useT } from '@/components/LangProvider'
 import { AnimatePresence, motion } from 'motion/react'
 import { Lock, Plus, Trash2, UserMinus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -17,6 +18,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 export function ScheduleEditor({ uid, initial, name }: { uid: string; initial: Slot[]; name: string }) {
   const toast = useToast()
+  const t = useT()
   const router = useRouter()
   const [saved, setSaved] = useState(initial)
   const [slots, setSlots] = useState(initial)
@@ -39,7 +41,7 @@ export function ScheduleEditor({ uid, initial, name }: { uid: string; initial: S
     if (!res.ok) return setError(res.error)
     setSlots(res.data)
     setSaved(res.data)
-    toast(`Schedule saved. ${name} sees it on their profile.`)
+    toast(t('Schedule saved. {name} sees it on their profile.', { name }))
     router.refresh()
   }
 
@@ -47,13 +49,13 @@ export function ScheduleEditor({ uid, initial, name }: { uid: string; initial: S
     <section className="tools-card glow-card" aria-labelledby="sched-edit-title">
       <div className="tools-card__head">
         <h2 className="tools-card__title" id="sched-edit-title">
-          Lesson schedule
+          {t('Lesson schedule')}
         </h2>
-        <p className="tools-card__lede">Weekly lesson times. {name} sees these on their profile.</p>
+        <p className="tools-card__lede">{t('Weekly lesson times. {name} sees these on their profile.', { name })}</p>
       </div>
 
       {slots.length === 0 ? (
-        <p className="tools-card__empty">No lessons yet.</p>
+        <p className="tools-card__empty">{t('No lessons yet.')}</p>
       ) : (
         <ul className="slots">
           <AnimatePresence initial={false}>
@@ -66,19 +68,19 @@ export function ScheduleEditor({ uid, initial, name }: { uid: string; initial: S
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, transition: { duration: 0.1 } }}
               >
-                <select className="select slot__day" value={s.weekday} aria-label={`Lesson ${i + 1}: day`} onChange={(e) => set(i, { weekday: Number(e.target.value) })}>
+                <select className="select slot__day" value={s.weekday} aria-label={t('Lesson {n}: day', { n: i + 1 })} onChange={(e) => set(i, { weekday: Number(e.target.value) })}>
                   {WEEKDAYS.map((d, wd) => (
                     <option key={d} value={wd}>
-                      {d}
+                      {t(d)}
                     </option>
                   ))}
                 </select>
-                <input className="input slot__time num" type="time" step={300} value={s.start} aria-label={`Lesson ${i + 1}: starts`} onChange={(e) => set(i, { start: e.target.value })} />
+                <input className="input slot__time num" type="time" step={300} value={s.start} aria-label={t('Lesson {n}: starts', { n: i + 1 })} onChange={(e) => set(i, { start: e.target.value })} />
                 <span className="slot__dash" aria-hidden="true">
                   –
                 </span>
-                <input className="input slot__time num" type="time" step={300} value={s.end} aria-label={`Lesson ${i + 1}: ends`} onChange={(e) => set(i, { end: e.target.value })} />
-                <Button variant="ghost" iconOnly aria-label={`Remove lesson ${i + 1}`} onClick={() => setSlots((all) => all.filter((_, j) => j !== i))}>
+                <input className="input slot__time num" type="time" step={300} value={s.end} aria-label={t('Lesson {n}: ends', { n: i + 1 })} onChange={(e) => set(i, { end: e.target.value })} />
+                <Button variant="ghost" iconOnly aria-label={t('Remove lesson {n}', { n: i + 1 })} onClick={() => setSlots((all) => all.filter((_, j) => j !== i))}>
                   <Trash2 size={16} aria-hidden="true" />
                 </Button>
               </motion.li>
@@ -89,7 +91,7 @@ export function ScheduleEditor({ uid, initial, name }: { uid: string; initial: S
 
       {error && (
         <p className="tools-card__error" role="alert">
-          {error}
+          {t(error)}
         </p>
       )}
       <div className="tools-card__foot">
@@ -124,6 +126,8 @@ export function TutorNotesForm({
   settings: CalendarSettings
 }) {
   const toast = useToast()
+  const t = useT()
+  const lang = useLang()
   const [saved, setSaved] = useState(initial)
   const [value, setValue] = useState(initial)
   const [busy, setBusy] = useState(false)
@@ -137,7 +141,7 @@ export function TutorNotesForm({
     setBusy(false)
     if (!res.ok) return setError(res.error)
     setSaved(value)
-    toast('Private notes saved.')
+    toast(t('Private notes saved.'))
   }
 
   const newestFirst = [...years].reverse()
@@ -146,23 +150,23 @@ export function TutorNotesForm({
     <section className="tools-card tools-card--private glow-card" aria-labelledby="notes-title">
       <div className="tools-card__head">
         <h2 className="tools-card__title" id="notes-title">
-          <Lock size={16} aria-hidden="true" /> Private notes
+          <Lock size={16} aria-hidden="true" /> {t('Private notes')}
         </h2>
-        <p className="tools-card__lede">Only you see these. The student never does.</p>
+        <p className="tools-card__lede">{t('Only you see these. The student never does.')}</p>
       </div>
 
       <div className="notes-grid">
         <label className="notes-field">
-          <span className="notes-field__label">First lesson with you</span>
+          <span className="notes-field__label">{t('First lesson with you')}</span>
           <input className="input num" type="date" value={value.firstLessonOn} onChange={(e) => setValue((v) => ({ ...v, firstLessonOn: e.target.value }))} />
-          <span className="notes-field__hint">{value.firstLessonOn ? formatDayLong(value.firstLessonOn) : 'Not set'}</span>
+          <span className="notes-field__hint">{value.firstLessonOn ? formatDayLong(value.firstLessonOn, lang) : t('Not set')}</span>
         </label>
         {newestFirst.map((y) => {
           const day = value.yearStarts[y] ?? ''
           const start = Number(y.slice(0, 4))
           return (
             <label key={y} className="notes-field">
-              <span className="notes-field__label">Started lessons in {schoolYearLabel(y)}</span>
+              <span className="notes-field__label">{t('Started lessons in {year}', { year: schoolYearLabel(y) })}</span>
               <input
                 className="input num"
                 type="date"
@@ -171,20 +175,20 @@ export function TutorNotesForm({
                 value={day}
                 onChange={(e) => setValue((v) => ({ ...v, yearStarts: { ...v.yearStarts, [y]: e.target.value } }))}
               />
-              <span className="notes-field__hint">{day ? `${formatDayLong(day)}, semester ${semesterOf(day, settings)}` : 'Not set'}</span>
+              <span className="notes-field__hint">{day ? `${formatDayLong(day, lang)}, ${t('Semester {n}', { n: semesterOf(day, settings) })}` : t('Not set')}</span>
             </label>
           )
         })}
       </div>
 
       <label className="notes-field notes-field--wide">
-        <span className="notes-field__label">Notes</span>
+        <span className="notes-field__label">{t('Notes')}</span>
         <textarea className="textarea" rows={3} maxLength={5000} value={value.notes} onChange={(e) => setValue((v) => ({ ...v, notes: e.target.value }))} />
       </label>
 
       {error && (
         <p className="tools-card__error" role="alert">
-          {error}
+          {t(error)}
         </p>
       )}
       <div className="tools-card__foot">
@@ -201,6 +205,7 @@ export function TutorNotesForm({
 
 export function RemoveStudent({ uid, name }: { uid: string; name: string }) {
   const toast = useToast()
+  const t = useT()
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -211,7 +216,7 @@ export function RemoveStudent({ uid, name }: { uid: string; name: string }) {
     setBusy(false)
     setOpen(false)
     if (!res.ok) return toast(res.error, 'error')
-    toast(`${res.data.name || 'The student'} was removed.`)
+    toast(t('{name} was removed.', { name: res.data.name || t('The student') }))
     router.replace('/admin/students')
     router.refresh()
   }
@@ -220,23 +225,23 @@ export function RemoveStudent({ uid, name }: { uid: string; name: string }) {
     <section className="danger-zone" aria-labelledby="danger-title">
       <div>
         <h2 className="danger-zone__title" id="danger-title">
-          Remove student
+          {t('Remove student')}
         </h2>
-        <p className="danger-zone__text">Deletes their account, profile, quiz answers and statistics. They can register again later as a new student.</p>
+        <p className="danger-zone__text">{t('Deletes their account, profile, quiz answers and statistics. They can register again later as a new student.')}</p>
       </div>
       <Button variant="danger" icon={<UserMinus size={16} aria-hidden="true" />} onClick={() => setOpen(true)}>
-        Remove {name}
+        {t('Remove {name}', { name })}
       </Button>
       <ConfirmDialog
         open={open}
-        title={`Remove ${name}?`}
+        title={t('Remove {name}?', { name })}
         confirmLabel="Remove student"
         danger
         busy={busy}
         onConfirm={remove}
         onCancel={() => setOpen(false)}
       >
-        Their sign-in, profile, contact details, private notes, quiz attempts and statistics are deleted for good. This can’t be undone.
+        {t('Their sign-in, profile, contact details, private notes, quiz attempts and statistics are deleted for good. This can’t be undone.')}
       </ConfirmDialog>
     </section>
   )

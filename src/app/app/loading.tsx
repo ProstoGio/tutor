@@ -1,10 +1,12 @@
+import { getT } from '@/lib/server/prefs'
 import { Skeleton } from '@/components/ui/State'
 
 /* Shown instantly while the profile loads: the same layout as the page, as shimmering blocks.
    The header stays put because it belongs to the layout. */
-export default function Loading() {
+export default async function Loading() {
+  const t = await getT()
   return (
-    <main id="main" className="app-main" aria-busy="true" aria-label="Loading your profile…">
+    <main id="main" className="app-main" aria-busy="true" aria-label={t('Loading your profile…')}>
       <div className="container skel-profile">
         <div className="skel-profile__who">
           <div className="skeleton" style={{ width: 82, height: 82, borderRadius: '50%' }} aria-hidden="true" />

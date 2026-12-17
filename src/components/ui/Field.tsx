@@ -1,4 +1,6 @@
 'use client'
+import { useT } from '../LangProvider'
+import { tx } from '../tx'
 import { Eye, EyeOff } from 'lucide-react'
 import { useId, useState, type ComponentProps, type ReactNode } from 'react'
 
@@ -13,6 +15,7 @@ interface FieldProps {
 
 /** Label + control + hint + inline error, with aria wiring done once. */
 export function Field({ label, hint, error, children, className }: FieldProps) {
+  const t = useT()
   const id = useId()
   const hintId = hint ? `${id}-hint` : undefined
   const errorId = error ? `${id}-error` : undefined
@@ -20,17 +23,17 @@ export function Field({ label, hint, error, children, className }: FieldProps) {
   return (
     <div className={['field', className].filter(Boolean).join(' ')}>
       <label className="field__label" htmlFor={id}>
-        {label}
+        {tx(label)}
       </label>
       {children({ id, describedBy, invalid: Boolean(error) })}
       {hint && !error && (
         <p className="field__hint" id={hintId}>
-          {hint}
+          {tx(hint)}
         </p>
       )}
       {error && (
         <p className="field__error" id={errorId}>
-          {error}
+          {error && t(error)}
         </p>
       )}
     </div>
@@ -50,6 +53,7 @@ export function TextField({ label, hint, error, className, ...input }: InputProp
 }
 
 export function PasswordField({ label, hint, error, className, ...input }: Omit<InputProps, 'type'>) {
+  const t = useT()
   const [shown, setShown] = useState(false)
   return (
     <Field label={label} hint={hint} error={error} className={className}>
@@ -69,7 +73,7 @@ export function PasswordField({ label, hint, error, className, ...input }: Omit<
             type="button"
             className="input-group__action"
             onClick={() => setShown((s) => !s)}
-            aria-label={shown ? 'Hide password' : 'Show password'}
+            aria-label={shown ? t('Hide password') : t('Show password')}
             aria-pressed={shown}
           >
             {shown ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
@@ -89,18 +93,19 @@ type SelectProps = Omit<ComponentProps<'select'>, 'children'> & {
 }
 
 export function SelectField({ label, hint, error, className, options, placeholder, ...select }: SelectProps) {
+  const t = useT()
   return (
     <Field label={label} hint={hint} error={error} className={className}>
       {({ id, describedBy, invalid }) => (
         <select id={id} className="select" aria-describedby={describedBy} aria-invalid={invalid || undefined} {...select}>
           {placeholder && (
             <option value="" disabled>
-              {placeholder}
+              {t(placeholder)}
             </option>
           )}
           {options.map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label}
+              {t(o.label)}
             </option>
           ))}
         </select>

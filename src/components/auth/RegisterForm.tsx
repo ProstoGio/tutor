@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '@/components/LangProvider'
 import { createUserWithEmailAndPassword, sendEmailVerification, signOut } from 'firebase/auth'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -35,6 +36,7 @@ const registerErrors: Record<string, string> = {
 
 /** Student self-registration. Every account created here is a student; roles are decided on the server. */
 export function RegisterForm({ mode = 'new' }: { mode?: 'new' | 'finish' }) {
+  const t = useT()
   const router = useRouter()
   const formRef = useRef<HTMLFormElement>(null)
   const [errors, setErrors] = useState<Errors>({})
@@ -184,7 +186,7 @@ export function RegisterForm({ mode = 'new' }: { mode?: 'new' | 'finish' }) {
       {!finishing && (
         <div className="auth__links">
           <span>
-            Already have an account? <Link href="/login">Sign in</Link>
+            {t('Already have an account?')} <Link href="/login">{t('Sign in')}</Link>
           </span>
         </div>
       )}

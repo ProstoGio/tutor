@@ -12,3 +12,8 @@ export function LangProvider({ lang, children }: { lang: Lang; children: ReactNo
 /** The current language's translate function, for client components. */
 export const useT = () => useContext(LangContext).t
 export const useLang = () => useContext(LangContext).lang
+
+/** Translates a plain English string where it is rendered, so server components can pass it through. */
+export function Tx({ children }: { children: string }) {
+  return <>{useT()(children)}</>
+}

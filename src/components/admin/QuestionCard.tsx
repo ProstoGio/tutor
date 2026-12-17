@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '@/components/LangProvider'
 import { motion } from 'motion/react'
 import { ArrowDown, ArrowUp, Check, Copy, Plus, Trash2, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
@@ -23,8 +24,9 @@ interface Props {
 }
 
 function IconButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+  const text = useT()(label)
   return (
-    <button type="button" className="qc__icon" aria-label={label} title={label} onClick={onClick} disabled={disabled}>
+    <button type="button" className="qc__icon" aria-label={text} title={text} onClick={onClick} disabled={disabled}>
       {children}
     </button>
   )
@@ -45,7 +47,8 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
     () => [q.prompt, ...(choice ? q.options.map((o) => o.text) : []), q.type === 'long' ? q.guidance : ''].flatMap(formulaErrors),
     [q.prompt, q.options, q.guidance, q.type, choice],
   )
-  const label = `Question ${index + 1}`
+  const t = useT()
+  const label = t('Question {n}', { n: index + 1 })
 
   function setType(type: EditorQuestionType) {
     // Switching single ← multiple keeps options; going to single keeps only the first correct one.
@@ -75,7 +78,7 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
       className="qc"
       data-ghost={ghost || undefined}
       data-issue={issue ? true : undefined}
-      aria-label={ghost ? 'New question' : label}
+      aria-label={ghost ? t('New question') : label}
       initial={{ opacity: 0, y: 14, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
@@ -89,11 +92,11 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
       }}
     >
       <div className="qc__head">
-        <span className="qc__index">{ghost ? 'Next question' : label}</span>
-        <select className="select qc__type" aria-label={`${label}: answer type`} value={q.type} onChange={(e) => setType(e.target.value as EditorQuestionType)}>
-          {QUESTION_TYPES.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
+        <span className="qc__index">{ghost ? t('Next question') : label}</span>
+        <select className="select qc__type" aria-label={`${label}: ${t('answer type')}`} value={q.type} onChange={(e) => setType(e.target.value as EditorQuestionType)}>
+          {QUESTION_TYPES.map((qt) => (
+            <option key={qt.value} value={qt.value}>
+              {t(qt.label)}
             </option>
           ))}
         </select>
@@ -105,9 +108,9 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
             max={100}
             value={q.points}
             onChange={(e) => set('points', Math.min(100, Math.max(1, Math.round(Number(e.target.value) || 1))))}
-            aria-label={`${label}: points`}
+            aria-label={`${label}: ${t('points')}`}
           />
-          <span>{q.points === 1 ? 'point' : 'points'}</span>
+          <span>{q.points === 1 ? t('point') : t('points')}</span>
         </label>
       </div>
 
@@ -118,21 +121,21 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
         mode="rich"
         value={q.prompt}
         onChange={(v) => set('prompt', v)}
-        label={`${label}: question text`}
-        placeholder={ghost ? 'Write another question…' : 'Write the question…'}
+        label={`${label}: ${t('question text')}`}
+        placeholder={ghost ? t('Write another question…') : t('Write the question…')}
         onActivate={activate}
       />
 
       {choice && (
-        <div className="qc__options" role="group" aria-label={`${label}: options`}>
+        <div className="qc__options" role="group" aria-label={`${label}: ${t('options')}`}>
           {q.options.map((o, i) => (
             <div key={o.id} className="opt" data-correct={o.correct || undefined}>
               <button
                 type="button"
                 className={`opt__mark opt__mark--${q.type}`}
                 aria-pressed={o.correct}
-                aria-label={`Mark option ${i + 1} as correct`}
-                title="Mark as correct"
+                aria-label={t('Mark option {n} as correct', { n: i + 1 })}
+                title={t('Mark as correct')}
                 onClick={() => markCorrect(o.id)}
               >
                 {o.correct && <Check size={13} strokeWidth={3.2} aria-hidden="true" />}
@@ -142,30 +145,30 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
                 mode="line"
                 value={o.text}
                 onChange={(v) => set('options', q.options.map((x) => (x.id === o.id ? { ...x, text: v } : x)))}
-                label={`Option ${i + 1}`}
-                placeholder={`Option ${i + 1}`}
+                label={t('Option {n}', { n: i + 1 })}
+                placeholder={t('Option {n}', { n: i + 1 })}
                 onActivate={activate}
               />
-              {o.correct && <span className="opt__tag">Correct</span>}
-              <IconButton label={`Remove option ${i + 1}`} onClick={() => set('options', q.options.filter((x) => x.id !== o.id))} disabled={q.options.length <= 2}>
+              {o.correct && <span className="opt__tag">{t('Correct')}</span>}
+              <IconButton label={t('Remove option {n}', { n: i + 1 })} onClick={() => set('options', q.options.filter((x) => x.id !== o.id))} disabled={q.options.length <= 2}>
                 <X size={16} aria-hidden="true" />
               </IconButton>
             </div>
           ))}
           {q.options.length < 12 && (
             <button type="button" className="qc__add" onClick={() => set('options', [...q.options, { id: newId('o'), text: '', correct: false }])}>
-              <Plus size={16} aria-hidden="true" /> Add option
+              <Plus size={16} aria-hidden="true" /> {t('Add option')}
             </button>
           )}
           <p className="qc__hint">
-            {q.type === 'single' ? 'Click the circle next to the one correct answer.' : 'Tick every correct answer. Students must select exactly these.'}
+            {q.type === 'single' ? t('Click the circle next to the one correct answer.') : t('Tick every correct answer. Students must select exactly these.')}
           </p>
         </div>
       )}
 
       {q.type === 'short' && (
         <div className="qc__short">
-          <p className="qc__sublabel">Accepted answers</p>
+          <p className="qc__sublabel">{t('Accepted answers')}</p>
           {q.accepted.map((a, i) => (
             <div key={i} className="opt opt--answer">
               <Check size={16} className="opt__ok" aria-hidden="true" />
@@ -173,30 +176,30 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
                 data-kind="plain"
                 className="opt__text"
                 value={a}
-                placeholder={q.numeric ? 'e.g. 9.8 or 9,8 m/s²' : 'Accepted answer'}
+                placeholder={q.numeric ? t('e.g. 9.8 or 9,8 m/s²') : t('Accepted answer')}
                 maxLength={200}
                 onChange={(e) => set('accepted', q.accepted.map((x, j) => (j === i ? e.target.value : x)))}
-                aria-label={`Accepted answer ${i + 1}`}
+                aria-label={t('Accepted answer {n}', { n: i + 1 })}
               />
-              <IconButton label={`Remove accepted answer ${i + 1}`} onClick={() => set('accepted', q.accepted.filter((_, j) => j !== i))} disabled={q.accepted.length <= 1}>
+              <IconButton label={t('Remove accepted answer {n}', { n: i + 1 })} onClick={() => set('accepted', q.accepted.filter((_, j) => j !== i))} disabled={q.accepted.length <= 1}>
                 <X size={16} aria-hidden="true" />
               </IconButton>
             </div>
           ))}
           {q.accepted.length < 20 && (
             <button type="button" className="qc__add" onClick={() => set('accepted', [...q.accepted, ''])}>
-              <Plus size={16} aria-hidden="true" /> Add another accepted answer
+              <Plus size={16} aria-hidden="true" /> {t('Add another accepted answer')}
             </button>
           )}
           <div className="qc__numeric">
             <label className="switch">
               <input type="checkbox" checked={q.numeric} onChange={(e) => set('numeric', e.target.checked)} />
               <span className="switch__track" aria-hidden="true" />
-              Compare as numbers
+              {t('Compare as numbers')}
             </label>
             {q.numeric && (
               <label className="qc__tol">
-                Allowed error
+                {t('Allowed error')}
                 <input
                   type="number"
                   className="input"
@@ -212,25 +215,25 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
           </div>
           <p className="qc__hint">
             {q.numeric
-              ? 'Numbers match whatever the format: 0.5, 0,5, 5·10⁻¹ and units after the number all count.'
-              : 'Matching ignores capital letters and extra spaces.'}
+              ? t('Numbers match whatever the format: 0.5, 0,5, 5·10⁻¹ and units after the number all count.')
+              : t('Matching ignores capital letters and extra spaces.')}
           </p>
         </div>
       )}
 
       {q.type === 'long' && (
         <div className="qc__long">
-          <p className="qc__sublabel">Expected answer or marking criteria</p>
+          <p className="qc__sublabel">{t('Expected answer or marking criteria')}</p>
           <RichField
             variant="notes"
             mode="rich"
             value={q.guidance}
             onChange={(v) => set('guidance', v)}
-            label={`${label}: expected answer or marking criteria`}
-            placeholder="What a full-marks answer should contain. Only you see this when marking."
+            label={`${label}: ${t('expected answer or marking criteria')}`}
+            placeholder={t('What a full-marks answer should contain. Only you see this when marking.')}
             onActivate={activate}
           />
-          <p className="qc__hint">Long answers are marked by you. The student sees “awaiting review” until you do.</p>
+          <p className="qc__hint">{t('Long answers are marked by you. The student sees “awaiting review” until you do.')}</p>
         </div>
       )}
 
@@ -238,7 +241,7 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
         <ul className="qc__warn" role="status">
           {errors.map((err, i) => (
             <li key={i}>
-              Formula <code>{err.tex.length > 40 ? `${err.tex.slice(0, 40)}…` : err.tex}</code> can’t be read: {err.message}
+              {t('Formula')} <code>{err.tex.length > 40 ? `${err.tex.slice(0, 40)}…` : err.tex}</code> {t('can’t be read:')} {err.message}
             </li>
           ))}
         </ul>

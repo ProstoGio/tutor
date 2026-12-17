@@ -45,7 +45,7 @@ export const STATE_FILTERS: { value: StateFilter; label: string }[] = [
   { value: 'completed', label: 'Completed' },
 ]
 
-export const quizTitle = (n: number) => `Quiz N${n}`
+export const quizTitle = (n: number, lang: 'en' | 'ka' = 'en') => (lang === 'ka' ? `ქვიზი N${n}` : `Quiz N${n}`)
 
 export function filterQuizzes(quizzes: QuizListItem[], f: QuizFilters): QuizListItem[] {
   return quizzes

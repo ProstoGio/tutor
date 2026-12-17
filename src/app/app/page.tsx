@@ -1,13 +1,13 @@
-import type { Metadata } from 'next'
 import { ProfileView } from '@/components/profile/ProfileView'
 import { ScheduleCard } from '@/components/profile/ScheduleCard'
 import { Alert } from '@/components/ui/State'
 import { currentSchoolYear, pickYear, profileYears, tbilisiDay } from '@/lib/school-year'
 import { readCalendarSettings, readProfileYear } from '@/lib/server/profile'
+import { getT, titled } from '@/lib/server/prefs'
 import { studentPage } from '@/lib/server/session'
 import '@/components/profile/profile.css'
 
-export const metadata: Metadata = { title: 'Your profile' }
+export const generateMetadata = () => titled('Your profile')
 
 /* The student's activity centre. ?year=2025-2026 picks the school year; anything outside the years
    this student has been on Tutor falls back to the current one. */
@@ -18,13 +18,13 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
   const years = profileYears(profile.joinedYearId, current)
   const yearId = pickYear(years, (await searchParams).year, current)
 
-  const [settings, year] = await Promise.all([readCalendarSettings(), readProfileYear(session.uid, yearId)])
+  const [settings, year, t] = await Promise.all([readCalendarSettings(), readProfileYear(session.uid, yearId), getT()])
 
   return (
     <main id="main" className="app-main">
       {!session.emailVerified && (
         <div className="container profile__notice">
-          <Alert tone="info">Check your inbox for a link to verify your email address.</Alert>
+          <Alert tone="info">{t('Check your inbox for a link to verify your email address.')}</Alert>
         </div>
       )}
       <ProfileView
@@ -36,7 +36,7 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
         settings={settings}
         today={tbilisiDay(now)}
         activity={year.activity}
-        aside={<ScheduleCard slots={profile.schedule} />}
+        aside={<ScheduleCard slots={profile.schedule} t={t} />}
       />
     </main>
   )

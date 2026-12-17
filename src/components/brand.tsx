@@ -15,7 +15,7 @@ export function LogoMark({ size = 28 }: { size?: number }) {
 
 export function Logo({ href = '/' }: { href?: string }) {
   return (
-    <Link href={href} className="logo" aria-label="Tutor home">
+    <Link href={href} className="logo" aria-label="Tutor">
       <LogoMark />
       <span className="logo__word" translate="no">
         Tutor

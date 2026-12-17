@@ -1,4 +1,6 @@
 'use client'
+import { useT } from '../LangProvider'
+import { tx } from '../tx'
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Button } from './Button'
@@ -16,6 +18,7 @@ interface DialogProps {
 
 /** Native <dialog>: focus trap, Esc to close, inert background and top-layer stacking for free. */
 export function Dialog({ open, onClose, title, children, footer, wide, locked }: DialogProps) {
+  const t = useT()
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -44,9 +47,9 @@ export function Dialog({ open, onClose, title, children, footer, wide, locked }:
         <>
           <div className="dialog__head">
             <h2 className="dialog__title" id={titleId}>
-              {title}
+              {tx(title)}
             </h2>
-            <Button variant="ghost" iconOnly onClick={onClose} disabled={locked} aria-label="Close">
+            <Button variant="ghost" iconOnly onClick={onClose} disabled={locked} aria-label={t('Close')}>
               <X size={18} aria-hidden="true" />
             </Button>
           </div>
@@ -83,7 +86,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, danger, bus
             Cancel
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={busy}>
-            {confirmLabel}
+            {tx(confirmLabel)}
           </Button>
         </>
       }

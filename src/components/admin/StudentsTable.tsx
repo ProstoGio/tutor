@@ -1,4 +1,6 @@
 'use client'
+import { useLang, useT } from '@/components/LangProvider'
+import { plural } from '@/lib/activity'
 import { motion } from 'motion/react'
 import Link from 'next/link'
 import { Search } from 'lucide-react'
@@ -25,6 +27,8 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 
 /** Search by name or email, filter by grade; everything happens in the browser on the loaded roster. */
 export function StudentsTable({ students, initialGrade }: { students: StudentRow[]; initialGrade: number | null }) {
+  const t = useT()
+  const lang = useLang()
   const [query, setQuery] = useState('')
   const [grade, setGrade] = useState<number | null>(initialGrade)
 
@@ -48,18 +52,18 @@ export function StudentsTable({ students, initialGrade }: { students: StudentRow
       <div className="roster__tools">
         <label className="roster__search">
           <Search size={18} aria-hidden="true" />
-          <span className="sr-only">Search students</span>
+          <span className="sr-only">{t('Search students')}</span>
           <input
             type="search"
             className="input"
-            placeholder="Search by name or email…"
+            placeholder={t('Search by name or email…')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoComplete="off"
             spellCheck={false}
           />
         </label>
-        <div className="years roster__grades" role="group" aria-label="Filter by grade">
+        <div className="years roster__grades" role="group" aria-label={t('Filter by grade')}>
           {[null, ...GRADES].map((g) => {
             const active = grade === g
             return (
@@ -67,7 +71,7 @@ export function StudentsTable({ students, initialGrade }: { students: StudentRow
                 {active && (
                   <motion.span layoutId="grade-pill" className="years__pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} aria-hidden="true" />
                 )}
-                <span className="years__label">{g === null ? 'All' : g}</span>
+                <span className="years__label">{g === null ? t('All') : g}</span>
               </button>
             )
           })}
@@ -75,12 +79,12 @@ export function StudentsTable({ students, initialGrade }: { students: StudentRow
       </div>
 
       <p className="roster__count" aria-live="polite">
-        {shown.length === students.length ? `${students.length} students` : `${shown.length} of ${students.length} students`}
+        {shown.length === students.length ? plural(students.length, 'student', 'students', lang) : t('{n} of {total}', { n: shown.length, total: plural(students.length, 'student', 'students', lang) })}
       </p>
 
       {shown.length === 0 ? (
         <div className="admin-card admin-empty">
-          {students.length === 0 ? 'No students yet. They appear here as soon as they register.' : 'No students match. Clear the search or pick another grade.'}
+          {students.length === 0 ? t('No students yet. They appear here as soon as they register.') : t('No students match. Clear the search or pick another grade.')}
         </div>
       ) : (
         <ul className="roster__list">
@@ -96,9 +100,9 @@ export function StudentsTable({ students, initialGrade }: { students: StudentRow
                     </span>
                     <span className="person__meta">{s.email}</span>
                   </span>
-                  <span className="roster__grade num">Grade {s.grade}</span>
-                  <span className="roster__joined">Joined {schoolYearLabel(s.joinedYearId)}</span>
-                  <span className={`badge ${status.tone}`}>{status.label}</span>
+                  <span className="roster__grade num">{t('Grade {n}', { n: s.grade })}</span>
+                  <span className="roster__joined">{t('Joined {year}', { year: schoolYearLabel(s.joinedYearId) })}</span>
+                  <span className={`badge ${status.tone}`}>{t(status.label)}</span>
                 </Link>
               </li>
             )

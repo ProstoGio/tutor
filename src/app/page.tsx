@@ -1,3 +1,4 @@
+import { getT } from '@/lib/server/prefs'
 import { Preferences } from '@/components/app/Preferences'
 import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
@@ -35,15 +36,16 @@ export default async function LandingPage() {
   await connection()
   const session = await getSession()
   if (session) redirect(session.isAdmin ? '/admin' : '/app')
+  const t = await getT()
 
   return (
     <>
       <header className="site-header">
         <div className="container site-header__inner">
           <Logo />
-          <nav aria-label="Main" className="site-nav">
-            <a href="#how">How it works</a>
-            <a href="#features">Features</a>
+          <nav aria-label={t('Main')} className="site-nav">
+            <a href="#how">{t('How it works')}</a>
+            <a href="#features">{t('Features')}</a>
           </nav>
           <div className="site-header__cta">
             <Preferences />
@@ -62,23 +64,22 @@ export default async function LandingPage() {
           <div className="hero__ambient" aria-hidden="true" />
           <div className="container hero__grid">
             <div className="hero__text">
-              <HeroHeadline id="hero-title" lines={['Physics practice', 'that shows its work.']} />
+              <HeroHeadline id="hero-title" lines={[t('Physics practice'), t('that shows its work.')]} />
               <HeroFade delay={0.32}>
                 <p className="hero__lede">
-                  Your tutor publishes quizzes for your grade. You solve them when it suits you, get marked the moment you submit, and watch
-                  a year of practice fill in, day by day.
+                  {t('Your tutor publishes quizzes for your grade. You solve them when it suits you, get marked the moment you submit, and watch a year of practice fill in, day by day.')}
                 </p>
               </HeroFade>
               <HeroFade delay={0.42} className="hero__actions">
                 <ButtonLink href="/register" variant="primary" size="lg" icon={null}>
-                  Create a student account <ArrowRight size={18} aria-hidden="true" className="btn__arrow" />
+                  {t('Create a student account')} <ArrowRight size={18} aria-hidden="true" className="btn__arrow" />
                 </ButtonLink>
                 <ButtonLink href="/login" size="lg">
                   Sign in
                 </ButtonLink>
               </HeroFade>
               <HeroFade delay={0.5}>
-                <p className="hero__note">For students in grades 7–12 working with their physics tutor.</p>
+                <p className="hero__note">{t('For students in grades 7–12 working with their physics tutor.')}</p>
               </HeroFade>
             </div>
             <HeroTilt>
@@ -91,9 +92,9 @@ export default async function LandingPage() {
           <div className="container">
             <Reveal className="section-head">
               <h2 id="how-title" className="section-head__title">
-                How Tutor works
+                {t('How Tutor works')}
               </h2>
-              <p className="section-head__lede">Three steps, from a new quiz to progress you can see on your profile.</p>
+              <p className="section-head__lede">{t('Three steps, from a new quiz to progress you can see on your profile.')}</p>
             </Reveal>
             <RevealGroup as="ol" className="steps">
               {steps.map((s, i) => (
@@ -102,8 +103,8 @@ export default async function LandingPage() {
                     <span className="step-card__n num" aria-hidden="true">
                       {i + 1}
                     </span>
-                    <h3 className="step-card__title">{s.title}</h3>
-                    <p className="step-card__body">{s.body}</p>
+                    <h3 className="step-card__title">{t(s.title)}</h3>
+                    <p className="step-card__body">{t(s.body)}</p>
                   </GlowCard>
                 </RevealItem>
               ))}
@@ -115,9 +116,9 @@ export default async function LandingPage() {
           <div className="container">
             <Reveal className="section-head">
               <h2 id="features-title" className="section-head__title">
-                Made for one tutor and their students
+                {t('Made for one tutor and their students')}
               </h2>
-              <p className="section-head__lede">Everything a student needs to practise, and everything a tutor needs to keep track.</p>
+              <p className="section-head__lede">{t('Everything a student needs to practise, and everything a tutor needs to keep track.')}</p>
             </Reveal>
             <Reveal>
               <FeatureTabs />
@@ -130,12 +131,12 @@ export default async function LandingPage() {
             <Reveal className="cta-band">
               <div className="cta-band__glow" aria-hidden="true" />
               <h2 id="cta-title" className="cta-band__title">
-                Ready for your first quiz?
+                {t('Ready for your first quiz?')}
               </h2>
-              <p className="cta-band__text">Create your account with your grade, and the quizzes for it are waiting.</p>
+              <p className="cta-band__text">{t('Create your account with your grade, and the quizzes for it are waiting.')}</p>
               <div className="cta-band__actions">
                 <ButtonLink href="/register" variant="primary" size="lg">
-                  Create a student account <ArrowRight size={18} aria-hidden="true" className="btn__arrow" />
+                  {t('Create a student account')} <ArrowRight size={18} aria-hidden="true" className="btn__arrow" />
                 </ButtonLink>
                 <ButtonLink href="/login" size="lg" className="btn--glass-dark">
                   Sign in
@@ -150,12 +151,12 @@ export default async function LandingPage() {
         <div className="container site-footer__inner">
           <div className="site-footer__brand">
             <Logo />
-            <p>Physics quizzes and progress tracking for a tutor and their students.</p>
+            <p>{t('Physics quizzes and progress tracking for a tutor and their students.')}</p>
           </div>
-          <nav aria-label="Footer" className="site-footer__nav">
-            <Link href="/login">Sign in</Link>
-            <Link href="/register">Create account</Link>
-            <Link href="/forgot-password">Reset password</Link>
+          <nav aria-label={t('Footer')} className="site-footer__nav">
+            <Link href="/login">{t('Sign in')}</Link>
+            <Link href="/register">{t('Create account')}</Link>
+            <Link href="/forgot-password">{t('Reset password')}</Link>
           </nav>
         </div>
       </footer>

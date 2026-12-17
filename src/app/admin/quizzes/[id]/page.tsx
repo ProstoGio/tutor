@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import { titled } from '@/lib/server/prefs'
 import { notFound } from 'next/navigation'
 import { QuizEditor } from '@/components/admin/QuizEditor'
 import { readQuizForEditor, readTaxonomy } from '@/lib/server/admin-quizzes'
@@ -6,7 +6,7 @@ import { adminPage } from '@/lib/server/session'
 import '@/components/admin/quiz-editor.css'
 import '@/components/quizzes/quizzes.css'
 
-export const metadata: Metadata = { title: 'Edit quiz' }
+export const generateMetadata = () => titled('Edit quiz')
 
 export default async function EditQuizPage({ params }: { params: Promise<{ id: string }> }) {
   await adminPage()

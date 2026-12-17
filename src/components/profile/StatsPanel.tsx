@@ -1,4 +1,5 @@
 'use client'
+import { useLang, useT } from '@/components/LangProvider'
 import { motion } from 'motion/react'
 import { CircleCheck, CircleDashed, CircleMinus, CircleX, Contrast } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -88,16 +89,19 @@ function Tile({ label, value, note }: { label: string; value: ReactNode; note?: 
 
 /** LeetCode-style statistics for the selected school year, computed from the activity records. */
 export function StatsPanel({ s, yearLabel, viewer = 'self' }: { s: YearSummary; yearLabel: string; viewer?: 'self' | 'admin' }) {
+  const t = useT()
+  const lang = useLang()
+  const n = (count: number, one: string, many?: string) => plural(count, one, many, lang)
   const answered = s.correct + s.partial + s.incorrect + s.pending + s.unanswered
   const slices: Slice[] = [
-    { key: 'correct', label: 'Correct', value: s.correct, color: 'var(--correct)', icon: <CircleCheck size={16} /> },
+    { key: 'correct', label: t('Correct'), value: s.correct, color: 'var(--correct)', icon: <CircleCheck size={16} /> },
     // Only appears once the tutor has given part marks for a written answer.
     ...(s.partial > 0
-      ? [{ key: 'partial', label: 'Partly correct', value: s.partial, color: 'var(--act-2)', icon: <Contrast size={16} /> }]
+      ? [{ key: 'partial', label: t('Partly correct'), value: s.partial, color: 'var(--act-2)', icon: <Contrast size={16} /> }]
       : []),
-    { key: 'pending', label: 'Awaiting review', value: s.pending, color: 'var(--amber)', icon: <CircleDashed size={16} /> },
-    { key: 'incorrect', label: 'Incorrect', value: s.incorrect, color: 'var(--signal)', icon: <CircleX size={16} /> },
-    { key: 'unanswered', label: 'Left blank', value: s.unanswered, color: 'var(--graphite-soft)', icon: <CircleMinus size={16} /> },
+    { key: 'pending', label: t('Awaiting review'), value: s.pending, color: 'var(--amber)', icon: <CircleDashed size={16} /> },
+    { key: 'incorrect', label: t('Incorrect'), value: s.incorrect, color: 'var(--signal)', icon: <CircleX size={16} /> },
+    { key: 'unanswered', label: t('Left blank'), value: s.unanswered, color: 'var(--graphite-soft)', icon: <CircleMinus size={16} /> },
   ]
   const maxMonth = Math.max(1, ...s.months.map((m) => m.count))
   const maxTopic = Math.max(1, ...s.topics.map((t) => t.count))
@@ -105,7 +109,7 @@ export function StatsPanel({ s, yearLabel, viewer = 'self' }: { s: YearSummary; 
   return (
     <div className="stats">
       <GlowCard className="stats__card stats__answers">
-        <h3 className="stats__title">Answers</h3>
+        <h3 className="stats__title">{t('Answers')}</h3>
         <div className="answers">
           <AnswersRing
             slices={slices}
@@ -113,7 +117,7 @@ export function StatsPanel({ s, yearLabel, viewer = 'self' }: { s: YearSummary; 
             center={
               <>
                 <span className="ring__value num">{s.avgScore === null ? '—' : <CountUp value={s.avgScore} format={pctText} />}</span>
-                <span className="ring__label">average score</span>
+                <span className="ring__label">{t('average score')}</span>
               </>
             }
           />
@@ -131,40 +135,40 @@ export function StatsPanel({ s, yearLabel, viewer = 'self' }: { s: YearSummary; 
           </ul>
         </div>
         <p className="stats__foot">
-          {answered ? `${plural(answered, 'question')} across ${plural(s.completed, 'quiz', 'quizzes')}` : `No answers yet in ${yearLabel}`}
+          {answered ? t('{questions} across {quizzes}', { questions: n(answered, 'question'), quizzes: n(s.completed, 'quiz', 'quizzes') }) : t('No answers yet in {year}', { year: yearLabel })}
         </p>
       </GlowCard>
 
       <GlowCard className="stats__card">
-        <h3 className="stats__title">Performance</h3>
+        <h3 className="stats__title">{t('Performance')}</h3>
         <dl className="tiles">
           <Tile
-            label="Rating"
+            label={t('Rating')}
             value={<CountUp value={s.rating} />}
-            note={s.pointsPossible ? `of ${s.pointsPossible} possible points` : 'points earned this year'}
+            note={s.pointsPossible ? t('of {n} possible points', { n: s.pointsPossible }) : t('points earned this year')}
           />
-          <Tile label="Quizzes completed" value={<CountUp value={s.completed} />} />
-          <Tile label="Best score" value={s.bestScore === null ? '—' : <CountUp value={s.bestScore} format={pctText} />} />
-          <Tile label="Time solving" value={formatDuration(s.timeSpentSec)} />
+          <Tile label={t('Quizzes completed')} value={<CountUp value={s.completed} />} />
+          <Tile label={t('Best score')} value={s.bestScore === null ? '—' : <CountUp value={s.bestScore} format={pctText} />} />
+          <Tile label={t('Time solving')} value={formatDuration(s.timeSpentSec, lang)} />
           <Tile
-            label="Active weeks"
+            label={t('Active weeks')}
             value={<CountUp value={s.activeWeeks} />}
-            note={s.weeksSoFar ? `of ${plural(s.weeksSoFar, 'school week')} so far` : undefined}
+            note={s.weeksSoFar ? t('of {weeks} so far', { weeks: n(s.weeksSoFar, 'school week') }) : undefined}
           />
-          <Tile label="Longest streak" value={plural(s.longestStreak, 'day')} note={plural(s.activeDays, 'active day')} />
+          <Tile label={t('Longest streak')} value={n(s.longestStreak, 'day')} note={n(s.activeDays, 'active day')} />
         </dl>
         <p className="stats__foot">
           {viewer === 'self'
-            ? 'Rating is the total points you earned this school year. Each question is worth the points your tutor set.'
-            : 'Rating is the total points earned this school year, using the points you set per question.'}
+            ? t('Rating is the total points you earned this school year. Each question is worth the points your tutor set.')
+            : t('Rating is the total points earned this school year, using the points you set per question.')}
         </p>
       </GlowCard>
 
       <GlowCard className="stats__card">
-        <h3 className="stats__title">Quizzes by month</h3>
-        <div className="months" role="img" aria-label={s.months.map((m) => `${m.label}: ${m.count}`).join(', ')}>
+        <h3 className="stats__title">{t('Quizzes by month')}</h3>
+        <div className="months" role="img" aria-label={s.months.map((m) => `${t(m.label)}: ${m.count}`).join(', ')}>
           {s.months.map((m, i) => (
-            <div key={m.key} className="months__col" data-summer={m.summer || undefined} data-tip={`${m.label}: ${plural(m.count, 'quiz', 'quizzes')}`}>
+            <div key={m.key} className="months__col" data-summer={m.summer || undefined} data-tip={`${t(m.label)}: ${n(m.count, 'quiz', 'quizzes')}`}>
               <span className="months__value num">{m.count > 0 ? m.count : ''}</span>
               <span className="months__track">
                 <motion.span
@@ -176,26 +180,26 @@ export function StatsPanel({ s, yearLabel, viewer = 'self' }: { s: YearSummary; 
                   transition={{ ...spring, delay: i * 0.03 }}
                 />
               </span>
-              <span className="months__label">{m.label}</span>
+              <span className="months__label">{t(m.label)}</span>
             </div>
           ))}
         </div>
       </GlowCard>
 
       <GlowCard className="stats__card">
-        <h3 className="stats__title">Topics</h3>
+        <h3 className="stats__title">{t('Topics')}</h3>
         {s.topics.length === 0 ? (
-          <p className="stats__empty">{viewer === 'self' ? 'Topics you practise' : 'Topics practised'} appear here, with how often and how well.</p>
+          <p className="stats__empty">{viewer === 'self' ? t('Topics you practise appear here, with how often and how well.') : t('Topics practised appear here, with how often and how well.')}</p>
         ) : (
           <ul className="topics">
-            {s.topics.slice(0, 6).map((t) => (
-              <li key={t.name} className="topics__row">
-                <span className="topics__name">{t.name}</span>
+            {s.topics.slice(0, 6).map((tp) => (
+              <li key={tp.name} className="topics__row">
+                <span className="topics__name">{t(tp.name)}</span>
                 <span className="topics__meta num">
-                  {plural(t.count, 'quiz', 'quizzes')}
-                  {t.avgScore !== null && ` · ${Math.round(t.avgScore)}% avg`}
+                  {n(tp.count, 'quiz', 'quizzes')}
+                  {tp.avgScore !== null && ` · ${t('{pct}% avg', { pct: Math.round(tp.avgScore) })}`}
                 </span>
-                <Bar value={t.count} max={maxTopic} />
+                <Bar value={tp.count} max={maxTopic} />
               </li>
             ))}
           </ul>

@@ -1,8 +1,8 @@
-import type { Metadata } from 'next'
+import { titled } from '@/lib/server/prefs'
 import { AuthLayout } from '@/components/auth/AuthLayout'
 import { Alert } from '@/components/ui/State'
 
-export const metadata: Metadata = { title: 'Setup needed' }
+export const generateMetadata = () => titled('Setup needed')
 
 /* Shown when the server has no Firebase credentials (e.g. a Preview deployment without production secrets). */
 export default function SetupPage() {

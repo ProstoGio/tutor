@@ -1,7 +1,9 @@
 'use client'
+import { useLang, useT } from '@/components/LangProvider'
 import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { formatDayLong, plural, type CalendarBlock, type CalendarCell } from '@/lib/activity'
+import type { Lang, T } from '@/lib/i18n'
 import type { DayKey } from '@/lib/school-year'
 
 interface Props {
@@ -19,15 +21,17 @@ interface Tip {
 
 const WEEKDAYS = ['Mon', '', 'Wed', '', 'Fri', '', '']
 
-function describe(c: CalendarCell): string {
-  const when = formatDayLong(c.day)
-  if (c.count > 0) return `${plural(c.count, 'activity', 'activities')} on ${when}`
-  return c.summer ? `No activity · summer break · ${when}` : `No activity · ${when}`
+function describe(c: CalendarCell, t: T, lang: Lang): string {
+  const when = formatDayLong(c.day, lang)
+  if (c.count > 0) return t('{n} on {day}', { n: plural(c.count, 'activity', 'activities', lang), day: when })
+  return c.summer ? t('No activity · summer break · {day}', { day: when }) : t('No activity · {day}', { day: when })
 }
 
 /** The school year as day squares, GitHub-style. Active days are buttons (click to see that day's
  *  quizzes); empty days are inert. One roving tab stop: arrow keys jump between active days. */
 export function ActivityCalendar({ blocks, label, selected, onSelect }: Props) {
+  const t = useT()
+  const lang = useLang()
   const scroller = useRef<HTMLDivElement>(null)
   const [tip, setTip] = useState<Tip | null>(null)
 
@@ -55,7 +59,7 @@ export function ActivityCalendar({ blocks, label, selected, onSelect }: Props) {
     const c = byDay.get(el.dataset.day ?? '')
     if (!c) return
     const r = el.getBoundingClientRect()
-    setTip({ text: describe(c), x: r.left + r.width / 2, y: r.top })
+    setTip({ text: describe(c, t, lang), x: r.left + r.width / 2, y: r.top })
   }
 
   function onPointerOver(e: PointerEvent) {
@@ -89,7 +93,7 @@ export function ActivityCalendar({ blocks, label, selected, onSelect }: Props) {
       <div className="cal__scroll" ref={scroller} onPointerOver={onPointerOver}>
         <div className="cal__weekdays" aria-hidden="true">
           {WEEKDAYS.map((d, i) => (
-            <span key={i}>{d}</span>
+            <span key={i}>{d ? t(d) : ''}</span>
           ))}
         </div>
         {blocks.map((block, bi) => {
@@ -97,11 +101,11 @@ export function ActivityCalendar({ blocks, label, selected, onSelect }: Props) {
           return (
             <div key={block.semester} className="cal__block" style={{ '--cols': block.columns } as CSSProperties}>
               <div className="cal__head" aria-hidden="true">
-                <span className="cal__semester">Semester {block.semester}</span>
+                <span className="cal__semester">{t('Semester {n}', { n: block.semester })}</span>
                 <div className="cal__months">
                   {block.months.map((m) => (
                     <span key={m.col} style={{ gridColumn: m.col + 1 }}>
-                      {m.label}
+                      {t(m.label)}
                     </span>
                   ))}
                 </div>
@@ -123,7 +127,7 @@ export function ActivityCalendar({ blocks, label, selected, onSelect }: Props) {
                       key={c.day}
                       type="button"
                       className="cal__cell cal__cell--active"
-                      aria-label={describe(c)}
+                      aria-label={describe(c, t, lang)}
                       aria-pressed={selected === c.day}
                       tabIndex={c.day === tabStop ? 0 : -1}
                       onClick={() => onSelect(selected === c.day ? null : c.day)}
@@ -142,17 +146,17 @@ export function ActivityCalendar({ blocks, label, selected, onSelect }: Props) {
 
       <div className="cal__legend">
         <span className="cal__scale" aria-hidden="true">
-          Less
+          {t('Less')}
           {[0, 1, 2, 3].map((l) => (
             <span key={l} className="cal__cell cal__cell--legend" data-level={l} />
           ))}
-          More
+          {t('More')}
         </span>
         <span className="cal__key">
           <span className="cal__cell cal__cell--legend" data-summer="true" aria-hidden="true" />
-          Summer break
+          {t('Summer break')}
         </span>
-        <span className="cal__hint">{active.length ? 'Select a green day to see its quizzes' : ''}</span>
+        <span className="cal__hint">{active.length ? t('Select a green day to see its quizzes') : ''}</span>
       </div>
 
       {/* Portalled to <body>: the glass card's backdrop-filter would otherwise become the

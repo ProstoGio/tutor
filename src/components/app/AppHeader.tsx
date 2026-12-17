@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { T } from '@/lib/i18n'
 import { SignOutButton } from '../auth/SignOutButton'
 import { Logo, StudentAvatar } from '../brand'
 import { AppNav, type NavItem } from './AppNav'
@@ -12,6 +13,7 @@ export function AppHeader({
   person,
   avatar = true,
   profileHref = home,
+  t,
 }: {
   home: string
   items: NavItem[]
@@ -19,6 +21,8 @@ export function AppHeader({
   avatar?: boolean
   /** Where the picture and name lead: the student's profile. */
   profileHref?: string
+  /** The page language's translate function (this is a server component). */
+  t: T
 }) {
   return (
     <header className="app-header">
@@ -27,7 +31,7 @@ export function AppHeader({
         <AppNav items={items} />
         <div className="app-header__me">
           <Preferences />
-          <Link href={profileHref} className={`app-header__person${avatar ? '' : ' app-header__person--text'}`} aria-label={`${person}, open ${avatar ? "profile" : "overview"}`}>
+          <Link href={profileHref} className={`app-header__person${avatar ? '' : ' app-header__person--text'}`} aria-label={`${person}, ${avatar ? t('open profile') : t('open overview')}`}>
             {avatar && <StudentAvatar size={28} />}
             <span className="app-header__name">{person}</span>
           </Link>

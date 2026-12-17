@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '@/components/LangProvider'
 import { useEffect, useState } from 'react'
 import { formatCountdown } from '@/lib/quizzes'
 
@@ -28,10 +29,11 @@ export function useTimeLeft(deadline: string, serverNow: string): number {
 
 /** Time left until a server deadline, corrected for a wrong device clock. */
 export function Countdown({ deadline, serverNow, className }: { deadline: string; serverNow: string; className?: string }) {
+  const t = useT()
   const left = useTimeLeft(deadline, serverNow)
   return (
     <span className={className} suppressHydrationWarning>
-      {left > 0 ? `${formatCountdown(left)} left` : 'Time’s up'}
+      {left > 0 ? t('{time} left', { time: formatCountdown(left) }) : t('Time’s up')}
     </span>
   )
 }

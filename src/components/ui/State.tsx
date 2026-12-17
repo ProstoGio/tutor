@@ -1,3 +1,4 @@
+import { tx } from '../tx'
 import { AlertCircle, CheckCircle2, Info, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -10,7 +11,7 @@ export function Alert({ tone, children, live }: { tone: Tone; children: ReactNod
   return (
     <div className={`alert alert--${tone}`} role={live ? (tone === 'error' ? 'alert' : 'status') : undefined}>
       <Icon size={18} aria-hidden="true" />
-      <div>{children}</div>
+      <div>{tx(children)}</div>
     </div>
   )
 }
@@ -22,8 +23,8 @@ export function EmptyState({ icon, title, children, action }: { icon: ReactNode;
       <div className="state__icon" aria-hidden="true">
         {icon}
       </div>
-      <h3 className="state__title">{title}</h3>
-      {children && <p>{children}</p>}
+      <h3 className="state__title">{tx(title)}</h3>
+      {children && <p>{tx(children)}</p>}
       {action}
     </div>
   )
@@ -37,8 +38,8 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <header className="page-head">
       <div>
-        <h1 className="page-head__title">{title}</h1>
-        {description && <p className="page-head__desc">{description}</p>}
+        <h1 className="page-head__title">{tx(title)}</h1>
+        {description && <p className="page-head__desc">{tx(description)}</p>}
       </div>
       {actions && <div className="page-head__actions">{actions}</div>}
     </header>

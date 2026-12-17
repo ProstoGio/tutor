@@ -1,4 +1,7 @@
 'use client'
+import { useLang, useT } from '@/components/LangProvider'
+import { formatWhen } from '@/lib/activity'
+import { quizTitle } from '@/lib/quizzes'
 import { AnimatePresence, motion } from 'motion/react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -22,7 +25,6 @@ interface Backup {
   at: number
 }
 const BACKUP_DAYS = 14
-const backupTime = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 
 function readBackup(key: string): Backup | null {
   try {
@@ -74,6 +76,8 @@ function withGhost(questions: EditorQuestion[]): EditorQuestion[] {
 export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: EditorQuiz; meta: EditorMeta; taxonomy: Taxonomy }) {
   const router = useRouter()
   const toast = useToast()
+  const t = useT()
+  const lang = useLang()
   const [quiz, setQuiz] = useState<EditorQuiz>(() => ({ ...initial, questions: withGhost(initial.questions) }))
   const [meta, setMeta] = useState(initialMeta)
   const [dirty, setDirty] = useState(false)
@@ -117,7 +121,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
           .map((q) => ({ where: q.id, message: 'A formula in this question can’t be read. Fix it before publishing.' }))
         if (broken.length) {
           setIssues(broken)
-          toast('Some formulas can’t be read. They’re marked in red.', 'error')
+          toast(t('Some formulas can’t be read. They’re marked in red.'), 'error')
           return false
         }
       }
@@ -137,12 +141,12 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
       setQuiz((q) => ({ ...q, number: r.number }))
       setDirty(false)
       if (meta.id === null) window.history.replaceState(null, '', `/admin/quizzes/${r.id}`)
-      toast(publish ? `Quiz N${r.number} is published. Grade ${quiz.grade} students can see it now.` : `Draft of quiz N${r.number} saved.`)
+      toast(publish ? t('{quiz} is published. Grade {grade} students can see it now.', { quiz: quizTitle(r.number, lang), grade: quiz.grade ?? '' }) : t('Draft of {quiz} saved.', { quiz: quizTitle(r.number, lang) }))
       clearBackup(backupKey)
       startTransition(() => router.refresh())
       return true
     },
-    [quiz, meta.id, toast, router, backupKey],
+    [quiz, meta.id, toast, router, backupKey, t, lang],
   )
 
   // Ctrl/Cmd+S saves the draft.
@@ -179,8 +183,8 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
 
   useEffect(() => {
     if (!dirty) return
-    const t = setTimeout(() => writeBackup(backupKey, quiz), 600)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => writeBackup(backupKey, quiz), 600)
+    return () => clearTimeout(timer)
   }, [dirty, quiz, backupKey])
 
   // Offer back work that was left unsaved on this device (tab closed, reloaded, crashed).
@@ -211,7 +215,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
     setBusy(null)
     if (!res.ok) return toast(res.error, 'error')
     setMeta((m) => ({ ...m, status: res.data }))
-    toast(archived ? 'Quiz archived. Students no longer see it.' : res.data === 'published' ? 'Quiz restored. Students can see it again.' : 'Quiz restored as a draft.')
+    toast(archived ? t('Quiz archived. Students no longer see it.') : res.data === 'published' ? t('Quiz restored. Students can see it again.') : t('Quiz restored as a draft.'))
   }
 
   async function remove() {
@@ -222,14 +226,14 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
     setConfirmDelete(false)
     if (!res.ok) return toast(res.error, 'error')
     setDirty(false)
-    toast(`Quiz N${meta.number} deleted.`)
+    toast(t('{quiz} deleted.', { quiz: quizTitle(meta.number ?? 0, lang) }))
     router.replace('/admin/quizzes')
   }
 
   const settingsIssues = issues.filter((i) => i.where === 'settings')
   const questionIssue = (id: string) => issues.find((i) => i.where === id)?.message
   const statusLabel =
-    meta.status === 'published' ? `Published · v${meta.version}` : meta.status === 'archived' ? 'Archived' : meta.id ? 'Draft' : 'New quiz'
+    meta.status === 'published' ? t('Published · v{n}', { n: meta.version }) : meta.status === 'archived' ? t('Archived') : meta.id ? t('Draft') : t('New quiz')
 
   return (
     <div className="qe">
@@ -238,15 +242,15 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
           <Link
             href="/admin/quizzes"
             className="qe__back"
-            aria-label="Back to quizzes"
+            aria-label={t('Back to quizzes')}
           >
             <ArrowLeft size={18} aria-hidden="true" />
           </Link>
           <div className="qe__title">
-            <h1 className="num">{meta.number ? `Quiz N${meta.number}` : 'New quiz'}</h1>
+            <h1 className="num">{meta.number ? quizTitle(meta.number, lang) : t('New quiz')}</h1>
             <span className={`badge ${meta.status === 'published' ? 'badge--green' : ''}`}>{statusLabel}</span>
             <span className="qe__dirty" aria-live="polite">
-              {dirty ? 'Unsaved changes' : meta.unpublishedChanges ? 'Draft differs from what students see' : meta.id ? 'All changes saved' : ''}
+              {dirty ? t('Unsaved changes') : meta.unpublishedChanges ? t('Draft differs from what students see') : meta.id ? t('All changes saved') : ''}
             </span>
           </div>
           <div className="qe__actions">
@@ -262,7 +266,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
               disabled={busy !== null}
               icon={<Send size={16} aria-hidden="true" />}
             >
-              {meta.status === 'published' ? 'Publish changes' : 'Publish'}
+              {meta.status === 'published' ? t('Publish changes') : t('Publish')}
             </Button>
           </div>
         </div>
@@ -272,7 +276,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
         <div className="container">
           <div className="qe-restore" role="status">
             <p>
-              You left this quiz with unsaved changes on {backupTime.format(new Date(backup.at))}. They were kept on this device.
+              {t('You left this quiz with unsaved changes on {when}. They were kept on this device.', { when: formatWhen(new Date(backup.at).toISOString(), lang, { year: false }) })}
             </p>
             <div className="qe-restore__actions">
               <Button
@@ -301,30 +305,30 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
       )}
 
       <div className="container qe__body">
-        <aside className="qe__settings glow-card" aria-label="Quiz settings">
-          <h2 className="qe__h2">Settings</h2>
+        <aside className="qe__settings glow-card" aria-label={t('Quiz settings')}>
+          <h2 className="qe__h2">{t('Settings')}</h2>
 
           <div className="field">
             <label className="field__label" htmlFor="qe-number">
-              Quiz number
+              {t('Quiz number')}
             </label>
             <input
               id="qe-number"
               className="input"
               type="number"
               min={1}
-              placeholder="Next free number"
+              placeholder={t('Next free number')}
               value={quiz.number ?? ''}
               onChange={(e) => edit({ number: e.target.value ? Math.max(1, Math.round(Number(e.target.value))) : null })}
               aria-invalid={fieldError?.field === 'number' || undefined}
             />
-            <p className="field__hint">Unique across all grades. Leave empty to use the next free one.</p>
-            {fieldError?.field === 'number' && <p className="field__error">{fieldError.message}</p>}
+            <p className="field__hint">{t('Unique across all grades. Leave empty to use the next free one.')}</p>
+            {fieldError?.field === 'number' && <p className="field__error">{t(fieldError.message)}</p>}
           </div>
 
           <div className="field">
             <p className="field__label" id="qe-grade">
-              Grade
+              {t('Grade')}
             </p>
             <div className="years qe__grades" role="radiogroup" aria-labelledby="qe-grade">
               {GRADES.map((g) => (
@@ -338,7 +342,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
 
           <div className="field">
             <label className="field__label" htmlFor="qe-duration">
-              Duration
+              {t('Duration')}
             </label>
             <div className="qe__inline">
               <input
@@ -350,13 +354,13 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
                 value={quiz.durationMin}
                 onChange={(e) => edit({ durationMin: Math.min(600, Math.max(1, Math.round(Number(e.target.value) || 1))) })}
               />
-              <span>minutes</span>
+              <span>{t('minutes')}</span>
             </div>
           </div>
 
           <div className="field">
             <label className="field__label" htmlFor="qe-topic">
-              Main topic
+              {t('Main topic')}
             </label>
             <select
               id="qe-topic"
@@ -366,20 +370,20 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
               onChange={(e) => edit({ topicId: e.target.value, subtopicIds: [] })}
               aria-invalid={fieldError?.field === 'topicId' || undefined}
             >
-              <option value="">{quiz.grade === null ? 'Choose a grade first' : 'Choose a topic…'}</option>
-              {topics.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
+              <option value="">{quiz.grade === null ? t('Choose a grade first') : t('Choose a topic…')}</option>
+              {topics.map((tp) => (
+                <option key={tp.id} value={tp.id}>
+                  {t(tp.name)}
                 </option>
               ))}
             </select>
-            {fieldError?.field === 'topicId' && <p className="field__error">{fieldError.message}</p>}
+            {fieldError?.field === 'topicId' && <p className="field__error">{t(fieldError.message)}</p>}
           </div>
 
           <fieldset className="field qe__subs" disabled={!quiz.topicId}>
-            <legend className="field__label">Subtopics</legend>
+            <legend className="field__label">{t('Subtopics')}</legend>
             {!quiz.topicId ? (
-              <p className="field__hint">Choose a main topic to see its subtopics.</p>
+              <p className="field__hint">{t('Choose a main topic to see its subtopics.')}</p>
             ) : (
               <div className="qe__chips">
                 {subtopics.map((s) => {
@@ -393,22 +397,22 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
                       onClick={() => edit({ subtopicIds: on ? quiz.subtopicIds.filter((x) => x !== s.id) : [...quiz.subtopicIds, s.id] })}
                     >
                       {on && <Check size={14} strokeWidth={3} aria-hidden="true" />}
-                      {s.name}
+                      {t(s.name)}
                     </button>
                   )
                 })}
               </div>
             )}
-            {fieldError?.field === 'subtopicIds' && <p className="field__error">{fieldError.message}</p>}
+            {fieldError?.field === 'subtopicIds' && <p className="field__error">{t(fieldError.message)}</p>}
           </fieldset>
 
           <dl className="qe__summary">
             <div>
-              <dt>Questions</dt>
+              <dt>{t('Questions')}</dt>
               <dd className="num">{real.length}</dd>
             </div>
             <div>
-              <dt>Points</dt>
+              <dt>{t('Points')}</dt>
               <dd className="num">{totalPoints}</dd>
             </div>
           </dl>
@@ -429,7 +433,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
                   Delete quiz
                 </Button>
               ) : (
-                <p className="field__hint">Students have attempted this quiz, so it can be archived but not deleted.</p>
+                <p className="field__hint">{t('Students have attempted this quiz, so it can be archived but not deleted.')}</p>
               )}
             </div>
           )}
@@ -439,17 +443,17 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
           {issues.length > 0 && (
             <div className="alert alert--error qe__issues" role="alert">
               <p>
-                <strong>Fix these before publishing:</strong>
+                <strong>{t('Fix these before publishing:')}</strong>
               </p>
               <ul>
                 {settingsIssues.map((i) => (
-                  <li key={i.message}>{i.message}</li>
+                  <li key={i.message}>{t(i.message)}</li>
                 ))}
                 {issues
                   .filter((i) => i.where !== 'settings')
                   .map((i) => (
                     <li key={`${i.where}-${i.message}`}>
-                      <a href={`#q-${i.where}`}>Question {quiz.questions.findIndex((q) => q.id === i.where) + 1}</a>: {i.message}
+                      <a href={`#q-${i.where}`}>{t('Question {n}', { n: quiz.questions.findIndex((q) => q.id === i.where) + 1 })}</a>: {t(i.message)}
                     </li>
                   ))}
               </ul>
@@ -518,19 +522,19 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
           </>
         }
       >
-        <p>This quiz has changes that aren’t saved yet. Save them as a draft, or leave and lose them.</p>
+        <p>{t('This quiz has changes that aren’t saved yet. Save them as a draft, or leave and lose them.')}</p>
       </Dialog>
 
       <ConfirmDialog
         open={confirmDelete}
-        title={`Delete quiz N${meta.number}?`}
+        title={t('Delete {quiz}?', { quiz: quizTitle(meta.number ?? 0, lang) })}
         confirmLabel="Delete quiz"
         danger
         busy={busy === 'delete'}
         onConfirm={remove}
         onCancel={() => setConfirmDelete(false)}
       >
-        The quiz, its questions and every published version are removed for good. Its number becomes free again. This can’t be undone.
+        {t('The quiz, its questions and every published version are removed for good. Its number becomes free again. This can’t be undone.')}
       </ConfirmDialog>
     </div>
   )

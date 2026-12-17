@@ -5,6 +5,7 @@
    quiz attempt, written by the server in the same transaction that grades the attempt.
    Nothing here trusts numbers a browser sent; it only summarises server-written records. */
 
+import { translate, type Lang } from './i18n'
 import {
   addDays,
   daysOfSchoolYear,
@@ -247,30 +248,65 @@ export function summarizeYear(
    zone-less dates, so no time zone is involved. */
 
 const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const KA_MONTHS = ['იანვარი', 'თებერვალი', 'მარტი', 'აპრილი', 'მაისი', 'ივნისი', 'ივლისი', 'აგვისტო', 'სექტემბერი', 'ოქტომბერი', 'ნოემბერი', 'დეკემბერი']
+const KA_WEEKDAYS = ['ორშაბათი', 'სამშაბათი', 'ოთხშაბათი', 'ხუთშაბათი', 'პარასკევი', 'შაბათი', 'კვირა']
 
-export function formatDayLong(day: DayKey): string {
+/** "Thu 17 Dec 2026" / "ხუთშაბათი, 17 დეკემბერი 2026". */
+export function formatDayLong(day: DayKey, lang: Lang = 'en'): string {
   const [y, m, d] = day.split('-').map(Number)
+  if (lang === 'ka') return `${KA_WEEKDAYS[weekdayMon0(day)]}, ${d} ${KA_MONTHS[m - 1]} ${y}`
   return `${WEEKDAY_NAMES[weekdayMon0(day)]} ${d} ${MONTHS[m - 1]} ${y}`
 }
 
-export function formatDayShort(day: DayKey): string {
+export function formatDayShort(day: DayKey, lang: Lang = 'en'): string {
   const [, m, d] = day.split('-').map(Number)
-  return `${d} ${MONTHS[m - 1]}`
+  return `${d} ${(lang === 'ka' ? KA_MONTHS : MONTHS)[m - 1]}`
 }
 
-/** "06-15" → "15 Jun". */
-export function formatMonthDay(md: string): string {
+/** "06-15" → "15 Jun" / "15 ივნისი". */
+export function formatMonthDay(md: string, lang: Lang = 'en'): string {
   const [m, d] = md.split('-').map(Number)
-  return `${d} ${MONTHS[m - 1]}`
+  return `${d} ${(lang === 'ka' ? KA_MONTHS : MONTHS)[m - 1]}`
 }
 
-export function formatDuration(sec: number): string {
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+/** Full month name, 1-based: monthLong(6, 'ka') → "ივნისი". */
+export const monthLong = (m: number, lang: Lang = 'en') => (lang === 'ka' ? KA_MONTHS : MONTHS_LONG)[m - 1]
+
+const tbilisiParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Tbilisi',
+  day: 'numeric',
+  month: 'numeric',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/** A moment in Tbilisi time: "17 December 2026, 14:05" / "17 დეკემბერი 2026, 14:05".
+ *  Intl only supplies the numbers; month names come from our own lists, since not every browser has Georgian data. */
+export function formatWhen(iso: string, lang: Lang = 'en', opts: { time?: boolean; year?: boolean; short?: boolean } = {}): string {
+  const { time = true, year = true, short = false } = opts
+  const p = Object.fromEntries(tbilisiParts.formatToParts(new Date(iso)).map((x) => [x.type, x.value]))
+  const m = Number(p.month)
+  const month = short ? monthShort(m, lang) : monthLong(m, lang)
+  return `${Number(p.day)} ${month}${year ? ` ${p.year}` : ''}${time ? `, ${p.hour}:${p.minute}` : ''}`
+}
+
+/** Short month name for chart labels. */
+export const monthShort = (m: number, lang: Lang = 'en') => (lang === 'ka' ? KA_MONTHS[m - 1].slice(0, 3) : MONTHS[m - 1])
+
+export function formatDuration(sec: number, lang: Lang = 'en'): string {
   const s = Math.max(0, Math.round(sec))
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
-  if (h) return `${h} h ${m} min`
-  if (m) return `${m} min`
-  return `${s} s`
+  const [H, M, S] = lang === 'ka' ? ['სთ', 'წთ', 'წმ'] : ['h', 'min', 's']
+  if (h) return `${h} ${H} ${m} ${M}`
+  if (m) return `${m} ${M}`
+  return `${s} ${S}`
 }
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+/** "3 quizzes". In Georgian a noun after a number stays singular: "3 ქვიზი". */
+export const plural = (n: number, one: string, many = `${one}s`, lang: Lang = 'en') =>
+  lang === 'ka' ? `${n} ${translate('ka', one)}` : `${n} ${n === 1 ? one : many}`

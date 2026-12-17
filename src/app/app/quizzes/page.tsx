@@ -1,11 +1,11 @@
-import type { Metadata } from 'next'
+import { titled } from '@/lib/server/prefs'
 import { Quizset } from '@/components/quizzes/Quizset'
 import { parseFilters } from '@/lib/quizzes'
 import { readQuizset } from '@/lib/server/quizzes'
 import { studentPage } from '@/lib/server/session'
 import '@/components/quizzes/quizzes.css'
 
-export const metadata: Metadata = { title: 'Quizzes' }
+export const generateMetadata = () => titled('Quizzes')
 
 /* The quizset. The server loads only the student's own grade (see readQuizset); filters are
    applied in the browser and mirrored in the URL. */

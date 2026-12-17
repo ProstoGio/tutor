@@ -1,11 +1,11 @@
-import type { Metadata } from 'next'
+import { titled } from '@/lib/server/prefs'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { AuthLayout } from '@/components/auth/AuthLayout'
 import { RegisterForm } from '@/components/auth/RegisterForm'
 import { getSession } from '@/lib/server/session'
 
-export const metadata: Metadata = { title: 'Create a student account' }
+export const generateMetadata = () => titled('Create a student account')
 
 export default async function RegisterPage() {
   await connection()

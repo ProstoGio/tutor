@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '@/components/LangProvider'
 import { motion } from 'motion/react'
 import { schoolYearLabel, type SchoolYearId } from '@/lib/school-year'
 
@@ -13,8 +14,9 @@ export function YearSwitcher({
   value: SchoolYearId
   onChange: (year: SchoolYearId) => void
 }) {
+  const t = useT()
   return (
-    <nav className="years" aria-label="School year">
+    <nav className="years" aria-label={t('School year')}>
       {[...years].reverse().map((y) => {
         const active = y === value
         return (

@@ -1,4 +1,5 @@
 'use client'
+import { useT } from '@/components/LangProvider'
 import { Check } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { MAX_LONG_ANSWER, MAX_SHORT_ANSWER } from '@/lib/attempts'
@@ -29,6 +30,7 @@ interface Props {
 
 /** The question text and the input that fits its type. */
 export function QuestionInput({ question: q, value, onChange, disabled }: Props) {
+  const t = useT()
   const id = useId()
   return (
     // A fieldset (so "disabled" reaches every input) named by the prompt; the prompt itself is a div
@@ -74,7 +76,7 @@ export function QuestionInput({ question: q, value, onChange, disabled }: Props)
               onClick={() => onChange(null)}
               style={typeof value === 'string' ? undefined : { visibility: 'hidden' }}
             >
-              Clear choice
+              {t('Clear choice')}
             </button>
           )}
         </div>
@@ -83,7 +85,7 @@ export function QuestionInput({ question: q, value, onChange, disabled }: Props)
       {q.type === 'short' && (
         <div className="qi__short">
           <label className="qi__label" htmlFor={`${id}-short`}>
-            Your answer
+            {t('Your answer')}
           </label>
           <input
             id={`${id}-short`}
@@ -100,7 +102,7 @@ export function QuestionInput({ question: q, value, onChange, disabled }: Props)
           />
           {q.numeric && (
             <p className="qi__hint" id={`${id}-hint`}>
-              Write the number; units after it are ignored. 3.2·10^5, 3.2e5 and 3,2 are all read correctly.
+              {t('Write the number; units after it are ignored. 3.2·10^5, 3.2e5 and 3,2 are all read correctly.')}
             </p>
           )}
         </div>
@@ -112,6 +114,7 @@ export function QuestionInput({ question: q, value, onChange, disabled }: Props)
 }
 
 function LongAnswer({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  const t = useT()
   const ref = useRef<HTMLTextAreaElement>(null)
   const [focused, setFocused] = useState(false)
 
@@ -127,7 +130,7 @@ function LongAnswer({ id, value, onChange }: { id: string; value: string; onChan
   return (
     <div className="qi__long">
       <label className="qi__label" htmlFor={id}>
-        Your answer
+        {t('Your answer')}
       </label>
       <textarea
         id={id}
@@ -141,7 +144,7 @@ function LongAnswer({ id, value, onChange }: { id: string; value: string; onChan
         onBlur={() => setFocused(false)}
       />
       <div className="qi__foot">
-        <p className="qi__hint">Your tutor marks written answers by hand, so this one shows as awaiting review after you submit.</p>
+        <p className="qi__hint">{t('Your tutor marks written answers by hand, so this one shows as awaiting review after you submit.')}</p>
         {(focused || near) && (
           <p className={`qi__count num${near ? ' is-near' : ''}`}>
             {value.length.toLocaleString('en')} / {MAX_LONG_ANSWER.toLocaleString('en')}
