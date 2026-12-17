@@ -1,0 +1,66 @@
+/* Question text: paragraphs, bullets, problem parts and formulas. */
+.rt {
+  display: grid;
+  gap: var(--s-1);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.rt p {
+  margin: 0;
+}
+
+.rt__gap {
+  height: var(--s-2);
+}
+
+.rt__bullet {
+  position: relative;
+  padding-left: 1.25em;
+}
+
+.rt__bullet::before {
+  content: '';
+  position: absolute;
+  left: 0.35em;
+  top: 0.7em;
+  width: 0.32em;
+  height: 0.32em;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.rt__part {
+  display: grid;
+  grid-template-columns: 1.75em 1fr;
+}
+
+.rt__label {
+  font-weight: 600;
+  color: var(--prussian);
+}
+
+.rt__display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--s-1) 0;
+}
+
+.rt__display .katex-display {
+  margin: 0;
+}
+
+.rt .katex {
+  font-size: 1.08em;
+}
+
+/* KaTeX shows unreadable formulas in its error colour; make that ours. */
+.rt .katex-error {
+  color: var(--signal) !important;
+  border-bottom: 1px dashed currentColor;
+}
+
+.rt--line {
+  display: inline;
+}

@@ -1,7 +1,27 @@
 'use client'
 import { motion } from 'motion/react'
 import { ArrowDown, ArrowUp, Check, Copy, Plus, Trash2, X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { hasMarkup } from '@/lib/math-text'
 import { newId, QUESTION_TYPES, type EditorQuestion, type EditorQuestionType } from '@/lib/quiz-editor'
+import { formulaErrors, RichLine, RichText } from '../rich/RichText'
+import { kindOf, shortcut, TextTools, type FieldEl, type FieldKind } from './TextTools'
+
+const isField = (t: EventTarget): t is FieldEl =>
+  (t instanceof HTMLTextAreaElement || t instanceof HTMLInputElement) && Boolean((t as HTMLElement).dataset.kind)
+
+/** Rendered preview of formatted text, shown under the field while editing. */
+function Preview({ text }: { text: string }) {
+  if (!hasMarkup(text)) return null
+  return (
+    <div className="qc__preview" aria-label="Preview">
+      <span className="qc__preview-label" aria-hidden="true">
+        Preview
+      </span>
+      <RichText text={text} />
+    </div>
+  )
+}
 
 interface Props {
   q: EditorQuestion
@@ -29,6 +49,13 @@ function IconButton({ label, onClick, disabled, children }: { label: string; onC
 export function QuestionCard({ q, index, ghost, first, last, issue, onChange, onMove, onDuplicate, onDelete }: Props) {
   const set = <K extends keyof EditorQuestion>(k: K, v: EditorQuestion[K]) => onChange({ ...q, [k]: v })
   const choice = q.type === 'single' || q.type === 'multiple'
+  const promptRef = useRef<HTMLTextAreaElement>(null)
+  const active = useRef<FieldEl | null>(null)
+  const [kind, setKind] = useState<FieldKind>('rich')
+  const errors = useMemo(
+    () => [q.prompt, ...(choice ? q.options.map((o) => o.text) : []), q.type === 'long' ? q.guidance : ''].flatMap(formulaErrors),
+    [q.prompt, q.options, q.guidance, q.type, choice],
+  )
   const label = `Question ${index + 1}`
 
   function setType(type: EditorQuestionType) {
@@ -64,6 +91,14 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
       transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+      onFocusCapture={(e) => {
+        if (!isField(e.target)) return
+        active.current = e.target
+        setKind(kindOf(e.target))
+      }}
+      onKeyDown={(e) => {
+        if (isField(e.target)) shortcut(e, e.target)
+      }}
     >
       <div className="qc__head">
         <span className="qc__index">{ghost ? 'Next question' : label}</span>
@@ -88,7 +123,11 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
         </label>
       </div>
 
+      <TextTools getField={() => active.current ?? promptRef.current} kind={kind} />
+
       <textarea
+        ref={promptRef}
+        data-kind="rich"
         className="qc__prompt"
         rows={2}
         placeholder={ghost ? 'Write another question…' : 'Write the question…'}
@@ -97,6 +136,7 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
         onChange={(e) => set('prompt', e.target.value)}
         aria-label={`${label}: question text`}
       />
+      <Preview text={q.prompt} />
 
       {choice && (
         <div className="qc__options" role="group" aria-label={`${label}: options`}>
@@ -113,6 +153,7 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
                 {o.correct && <Check size={13} strokeWidth={3.2} aria-hidden="true" />}
               </button>
               <input
+                data-kind="line"
                 className="opt__text"
                 value={o.text}
                 placeholder={`Option ${i + 1}`}
@@ -124,6 +165,11 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
               <IconButton label={`Remove option ${i + 1}`} onClick={() => set('options', q.options.filter((x) => x.id !== o.id))} disabled={q.options.length <= 2}>
                 <X size={16} aria-hidden="true" />
               </IconButton>
+              {hasMarkup(o.text) && (
+                <span className="opt__preview">
+                  <RichLine text={o.text} />
+                </span>
+              )}
             </div>
           ))}
           {q.options.length < 12 && (
@@ -144,6 +190,7 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
             <div key={i} className="opt opt--answer">
               <Check size={16} className="opt__ok" aria-hidden="true" />
               <input
+                data-kind="plain"
                 className="opt__text"
                 value={a}
                 placeholder={q.numeric ? 'e.g. 9.8 or 9,8 m/s²' : 'Accepted answer'}
@@ -195,6 +242,7 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
         <div className="qc__long">
           <p className="qc__sublabel">Expected answer or marking criteria</p>
           <textarea
+            data-kind="rich"
             className="textarea"
             rows={3}
             value={q.guidance}
@@ -202,8 +250,19 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
             placeholder="What a full-marks answer should contain. Only you see this when marking."
             onChange={(e) => set('guidance', e.target.value)}
           />
+          <Preview text={q.guidance} />
           <p className="qc__hint">Long answers are marked by you. The student sees “awaiting review” until you do.</p>
         </div>
+      )}
+
+      {errors.length > 0 && (
+        <ul className="qc__warn" role="status">
+          {errors.map((err, i) => (
+            <li key={i}>
+              Formula <code>{err.tex.length > 40 ? `${err.tex.slice(0, 40)}…` : err.tex}</code> can’t be read: {err.message}
+            </li>
+          ))}
+        </ul>
       )}
 
       {issue && (

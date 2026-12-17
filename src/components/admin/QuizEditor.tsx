@@ -11,6 +11,7 @@ import type { QuizAdminStatus, Taxonomy } from '@/lib/server/admin-quizzes'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/Dialog'
 import { useToast } from '../ui/Toast'
+import { formulaErrors } from '../rich/RichText'
 import { QuestionCard } from './QuestionCard'
 
 const pill = { type: 'spring', stiffness: 420, damping: 34 } as const
@@ -69,6 +70,17 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
 
   const save = useCallback(
     async (publish: boolean) => {
+      if (publish) {
+        const broken = quiz.questions
+          .filter((q) => !isBlank(q))
+          .filter((q) => [q.prompt, ...q.options.map((o) => o.text), q.guidance].some((t) => formulaErrors(t).length))
+          .map((q) => ({ where: q.id, message: 'A formula in this question can’t be read. Fix it before publishing.' }))
+        if (broken.length) {
+          setIssues(broken)
+          toast('Some formulas can’t be read. They’re marked in red.', 'error')
+          return
+        }
+      }
       setBusy(publish ? 'publish' : 'save')
       setIssues([])
       const payload = { ...quiz, questions: quiz.questions.filter((q) => !isBlank(q)) }
