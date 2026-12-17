@@ -133,7 +133,18 @@ describe('archive and delete', () => {
   it('refuses to delete a quiz students have attempted', async () => {
     const a = await saveQuiz(null, quiz(), 'admin', true)
     fake.store.set(`quizzes/${a.id}`, { ...fake.store.get(`quizzes/${a.id}`)!, attemptCount: 3 })
+    fake.store.set(`quizAttempts/${a.id}_s1_1`, { uid: 's1', quizId: a.id })
     await expect(deleteQuiz(a.id, 'admin')).rejects.toThrow('can only be archived')
     expect(fake.store.has(`quizzes/${a.id}/versions/1`)).toBe(true)
+    expect((await readQuizForEditor(a.id))?.attemptCount).toBe(1) // counter corrected to the real attempts
+  })
+
+  it('lets a quiz be deleted once the students who took it are gone, even with an old count', async () => {
+    const a = await saveQuiz(null, quiz(), 'admin', true)
+    fake.store.set(`quizzes/${a.id}`, { ...fake.store.get(`quizzes/${a.id}`)!, attemptCount: 2 }) // their attempts were deleted
+    expect((await readQuizForEditor(a.id))?.attemptCount).toBe(0) // the editor offers "Delete quiz"
+    expect(fake.store.get(`quizzes/${a.id}`)).toMatchObject({ attemptCount: 0 })
+    await deleteQuiz(a.id, 'admin')
+    expect(fake.store.has(`quizzes/${a.id}`)).toBe(false)
   })
 })

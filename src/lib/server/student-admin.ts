@@ -3,6 +3,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { z } from 'zod'
 import { scheduleSchema, type Slot } from '../schedule'
 import { isSchoolYearId, schoolYearOf, type SchoolYearId } from '../school-year'
+import { countQuizAttempts } from './admin-quizzes'
 import { adminAuth, db } from './firebase'
 import { adminEmail, mainAdminRevoked } from './session'
 
@@ -110,7 +111,13 @@ export async function removeStudent(uid: string, actor: string): Promise<{ name:
   await writer.close()
   await db().recursiveDelete(ref)
 
+  // Their attempts no longer count on the quizzes they took (so an unused quiz can be deleted again).
   const batch = db().batch()
+  const quizIds = [...new Set(attempts.docs.map((a) => a.data().quizId).filter((q): q is string => typeof q === 'string' && q.length > 0))]
+  const quizzes = quizIds.length ? await db().getAll(...quizIds.map((q) => db().doc(`quizzes/${q}`))) : []
+  for (const q of quizzes) {
+    if (q.exists) batch.update(q.ref, { attemptCount: await countQuizAttempts(q.id) })
+  }
   audit(batch, { action: 'student.remove', actor, target: `users/${uid}`, before: { name, email: d.email ?? '', grade: d.grade ?? null, attempts: attempts.size } })
   await batch.commit()
   return { name }

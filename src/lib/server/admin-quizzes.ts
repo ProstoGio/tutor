@@ -109,6 +109,20 @@ export interface EditorLoad {
   quiz: EditorQuiz
 }
 
+/** How many attempts at this quiz really exist (students removed since no longer count). */
+export async function countQuizAttempts(quizId: string): Promise<number> {
+  return (await db().collection('quizAttempts').where('quizId', '==', quizId).count().get()).data().count
+}
+
+/** quizzes/{id}.attemptCount only goes up as attempts start. When it says there are attempts,
+ *  check against the real ones and correct it (it was left too high when students were removed). */
+async function checkedAttemptCount(ref: FirebaseFirestore.DocumentReference, stored: number): Promise<number> {
+  if (stored <= 0) return 0
+  const real = await countQuizAttempts(ref.id)
+  if (real !== stored) await ref.update({ attemptCount: real }).catch((error) => logError('quizzes: attempt count', error))
+  return real
+}
+
 export async function readQuizForEditor(id: string): Promise<EditorLoad | null> {
   if (!validId(id)) return null
   const ref = db().doc(`quizzes/${id}`)
@@ -126,7 +140,7 @@ export async function readQuizForEditor(id: string): Promise<EditorLoad | null> 
     status: d.status,
     version: Number(d.currentVersion ?? 0),
     unpublishedChanges: d.unpublishedChanges === true,
-    attemptCount: Number(d.attemptCount ?? 0),
+    attemptCount: await checkedAttemptCount(ref, Number(d.attemptCount ?? 0)),
     quiz: { ...(quiz ?? emptyQuiz()), number: d.number },
   }
 }
@@ -314,11 +328,14 @@ export async function setQuizArchived(id: string, archived: boolean, actor: stri
 export async function deleteQuiz(id: string, actor: string): Promise<void> {
   if (!validId(id)) throw new QuizError('Unknown quiz')
   const ref = db().doc(`quizzes/${id}`)
-  const [versions, images] = await Promise.all([ref.collection('versions').listDocuments(), quizImageIds(id)])
+  const [versions, images, before] = await Promise.all([ref.collection('versions').listDocuments(), quizImageIds(id), ref.get()])
+  const seen = Number(before.data()?.attemptCount ?? 0)
+  const real = seen > 0 ? await countQuizAttempts(id) : 0
   await db().runTransaction(async (tx) => {
     const d = (await tx.get(ref)).data()
     if (!d) return
-    if (Number(d.attemptCount ?? 0) > 0) throw new QuizError('Students have attempted this quiz, so it can only be archived.')
+    // Refused while real attempts exist, or if one started since we counted (the counter moved).
+    if (real > 0 || Number(d.attemptCount ?? 0) > seen) throw new QuizError('Students have attempted this quiz, so it can only be archived.')
     for (const v of versions) tx.delete(v)
     tx.delete(ref.collection('private').doc('draft'))
     for (const img of images) tx.delete(db().doc(`questionImages/${img}`))

@@ -53,6 +53,7 @@ describe('student tools', () => {
       'quizAttempts/qz_s1_1': { uid: 's1', quizId: 'qz' },
       'users/s2': { role: 'student', name: 'Luka', surname: 'K', grade: 9 },
       'quizAttempts/qz_s2_1': { uid: 's2', quizId: 'qz' },
+      'quizzes/qz': { number: 1, attemptCount: 2 },
     })
   })
 
@@ -77,6 +78,7 @@ describe('student tools', () => {
     expect(keys.filter((k) => k.includes('s1') && !k.startsWith('adminAuditLogs'))).toEqual([])
     expect(fake.store.get('users/s2')).toBeDefined()
     expect(fake.store.get('quizAttempts/qz_s2_1')).toBeDefined()
+    expect(fake.store.get('quizzes/qz')).toMatchObject({ attemptCount: 1 }) // only Luka's attempt counts now
   })
 
   it('grants admin to a non-student email, refuses student accounts and duplicates', async () => {

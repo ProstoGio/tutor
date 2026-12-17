@@ -32,6 +32,10 @@ export function fakeFirestore(initial: Record<string, Data> = {}) {
         if (store.has(path)) throw new Error(`ALREADY_EXISTS: ${path}`)
         store.set(path, data)
       },
+      update: async (data: Data) => {
+        if (!store.has(path)) throw new Error(`NOT_FOUND: ${path}`)
+        store.set(path, { ...store.get(path)!, ...data })
+      },
       collection: (name: string) => collectionRef(`${path}/${name}`),
     }
   }
@@ -52,6 +56,7 @@ export function fakeFirestore(initial: Record<string, Data> = {}) {
         ]),
       limit: () => collectionRef(path, filters),
       select: () => collectionRef(path, filters),
+      count: () => ({ get: async () => ({ data: () => ({ count: children().length }) }) }),
     }
   }
 
