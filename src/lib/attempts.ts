@@ -1,0 +1,192 @@
+/* Quiz attempts: pure rules shared by the server (which decides) and the browser (which draws).
+
+   quizAttempts/{quizId}_{uid}_{round}   one attempt; round = resets so far + 1, so starting twice
+                                          (double click, two tabs) can only ever create one document.
+     { uid, quizId, quizNumber, version, grade, round, status: "in_progress" | "submitted",
+       startedAt, deadline, answers{qid: value}, updatedAt,
+       ── after submission ──  submittedAt, endedBy, results{qid}, correct, incorrect, unanswered,
+                               pending, pointsAwarded, pointsPossible, scorePct|null, timeSpentSec, day, yearId }
+   users/{uid}/quizStatus/{quizId}       { state, attemptId, deadline?, scorePct?, resetCount }
+   users/{uid}/years/{yearId}/activity/{attemptId}   the profile's record of a finished attempt
+
+   The deadline is set from the server clock when the attempt starts; the browser only draws it. */
+
+import { scoreAttempt, type AttemptScore } from './grading'
+import type { AnswerValue, PublicQuestion, Question, QuestionResult } from './schema'
+
+/** Answers that arrive this long after the deadline (a slow network, the last keystroke) still count. */
+export const SAVE_GRACE_MS = 5_000
+
+export const MAX_SHORT_ANSWER = 300
+export const MAX_LONG_ANSWER = 10_000
+
+export type Answers = Record<string, AnswerValue>
+export type EndedBy = 'submitted' | 'time-up'
+
+export function attemptId(quizId: string, uid: string, round: number): string {
+  return `${quizId}_${uid}_${round}`
+}
+
+/** Keeps only answers to this quiz's questions, in the right shape: option ids that exist,
+ *  text within length limits. Blank answers are dropped. Never trusts the browser's shape. */
+export function cleanAnswers(questions: PublicQuestion[], raw: unknown): Answers {
+  const out: Answers = {}
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  const given = raw as Record<string, unknown>
+  for (const q of questions) {
+    if (!Object.hasOwn(given, q.id)) continue
+    const v = given[q.id]
+    switch (q.type) {
+      case 'single':
+        if (typeof v === 'string' && q.options.some((o) => o.id === v)) out[q.id] = v
+        break
+      case 'multiple':
+        if (Array.isArray(v)) {
+          // Kept in the question's option order, so the stored answer doesn't depend on click order.
+          const picked = q.options.filter((o) => v.includes(o.id)).map((o) => o.id)
+          if (picked.length) out[q.id] = picked
+        }
+        break
+      case 'short':
+        if (typeof v === 'string' && v.trim()) out[q.id] = v.slice(0, MAX_SHORT_ANSWER)
+        break
+      case 'long':
+        if (typeof v === 'string' && v.trim()) out[q.id] = v.slice(0, MAX_LONG_ANSWER)
+        break
+    }
+  }
+  return out
+}
+
+export function isAnswered(value: AnswerValue | undefined): boolean {
+  return Array.isArray(value) ? value.length > 0 : typeof value === 'string' && value.trim().length > 0
+}
+
+export function answeredCount(questions: { id: string }[], answers: Answers): number {
+  return questions.filter((q) => isAnswered(answers[q.id])).length
+}
+
+/** The attempt ends at submission, or at the deadline if time ran out first. */
+export function endOf(now: number, deadline: number): { endedAt: number; endedBy: EndedBy } {
+  return now >= deadline ? { endedAt: deadline, endedBy: 'time-up' } : { endedAt: now, endedBy: 'submitted' }
+}
+
+/** Whether the server still accepts answers for an attempt with this deadline. */
+export const acceptsAnswers = (now: number, deadline: number) => now <= deadline + SAVE_GRACE_MS
+
+export interface AttemptOutcome {
+  results: Record<string, QuestionResult>
+  correct: number
+  incorrect: number
+  unanswered: number
+  pending: number
+  pointsAwarded: number
+  pointsPossible: number
+  /** Percent of the gradable points; null when every answered question awaits review. */
+  scorePct: number | null
+  status: 'graded' | 'awaiting-review'
+}
+
+export function outcome(questions: Question[], answers: Answers): AttemptOutcome {
+  const s: AttemptScore = scoreAttempt(questions, answers)
+  const pendingPoints = Object.values(s.results)
+    .filter((r) => r.status === 'pending')
+    .reduce((sum, r) => sum + r.possible, 0)
+  return {
+    results: s.results,
+    correct: s.correct,
+    incorrect: s.incorrect,
+    unanswered: s.unanswered,
+    pending: s.pending,
+    pointsAwarded: s.awarded,
+    pointsPossible: s.possible,
+    scorePct: s.possible - pendingPoints > 0 ? s.score : null,
+    status: s.pending > 0 ? 'awaiting-review' : 'graded',
+  }
+}
+
+/* ---------- what the pages receive ---------- */
+
+export interface QuizHeader {
+  id: string
+  number: number
+  topicName: string
+  subtopicNames: string[]
+  durationMin: number
+  questionCount: number
+  totalPoints: number
+}
+
+export interface LiveAttempt {
+  attemptId: string
+  quiz: QuizHeader
+  questions: PublicQuestion[]
+  answers: Answers
+  deadline: string
+  serverNow: string
+}
+
+/** A question after submission: now the correct answers may be shown. */
+export type ReviewQuestion = PublicQuestion & {
+  answer: AnswerValue | null
+  result: QuestionResult
+  /** single / multiple */
+  correctOptionIds?: string[]
+  /** short */
+  accepted?: string[]
+  tolerance?: { abs?: number; rel?: number }
+}
+
+export interface AttemptReview {
+  attemptId: string
+  quiz: QuizHeader
+  questions: ReviewQuestion[]
+  outcome: Omit<AttemptOutcome, 'results'>
+  startedAt: string
+  submittedAt: string
+  endedBy: EndedBy
+  timeSpentSec: number
+}
+
+export function toReviewQuestion(q: Question, answer: AnswerValue | undefined, result: QuestionResult | undefined): ReviewQuestion {
+  const base = {
+    id: q.id,
+    prompt: q.prompt,
+    points: q.points,
+    answer: answer ?? null,
+    result: result ?? { status: 'unanswered' as const, awarded: 0, possible: q.points },
+  }
+  switch (q.type) {
+    case 'single':
+    case 'multiple':
+      return {
+        ...base,
+        type: q.type,
+        options: q.options.map(({ id, text }) => ({ id, text })),
+        correctOptionIds: q.options.filter((o) => o.correct).map((o) => o.id),
+      }
+    case 'short':
+      return { ...base, type: 'short', numeric: q.numeric, accepted: q.accepted, tolerance: q.tolerance }
+    case 'long':
+      // The marking guidance is the tutor's, not the student's.
+      return { ...base, type: 'long' }
+  }
+}
+
+/** "12 min 5 s", "45 s", "1 h 3 min". */
+export function formatDuration(totalSec: number): string {
+  const s = Math.max(0, Math.round(totalSec))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = s % 60
+  if (h) return m ? `${h} h ${m} min` : `${h} h`
+  if (m) return sec ? `${m} min ${sec} s` : `${m} min`
+  return `${sec} s`
+}
+
+/** "±0.1" / "±2 %" for the review of a numeric answer. */
+export function toleranceLabel(t: { abs?: number; rel?: number } | undefined): string | null {
+  if (!t) return null
+  const parts = [t.abs ? `±${t.abs}` : null, t.rel ? `±${Math.round(t.rel * 1000) / 10}%` : null].filter(Boolean)
+  return parts.length ? parts.join(' or ') : null
+}

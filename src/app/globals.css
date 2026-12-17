@@ -143,6 +143,12 @@ svg {
   max-width: 100%;
 }
 
+/* KaTeX draws arrows, roots and wide accents as absolutely positioned SVGs sized by their own
+   width; the max-width above would squash them to nothing (\vec{v} would lose its arrow). */
+.katex svg {
+  max-width: none;
+}
+
 :focus-visible {
   outline: 2px solid var(--prussian);
   outline-offset: 2px;

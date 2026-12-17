@@ -11,8 +11,8 @@ function clockOffset(serverNow: string): number {
   return offsets.get(serverNow)!
 }
 
-/** Time left until a server deadline, corrected for a wrong device clock. */
-export function Countdown({ deadline, serverNow, className }: { deadline: string; serverNow: string; className?: string }) {
+/** Milliseconds left until a server deadline, corrected for a wrong device clock; ticks each second. */
+export function useTimeLeft(deadline: string, serverNow: string): number {
   const [offset] = useState(() => clockOffset(serverNow))
   const [now, setNow] = useState(() => Date.now() + offset)
   const left = Date.parse(deadline) - now
@@ -23,6 +23,12 @@ export function Countdown({ deadline, serverNow, className }: { deadline: string
     return () => window.clearInterval(id)
   }, [offset, left <= 0]) // eslint-disable-line react-hooks/exhaustive-deps -- restart only when it hits zero
 
+  return left
+}
+
+/** Time left until a server deadline, corrected for a wrong device clock. */
+export function Countdown({ deadline, serverNow, className }: { deadline: string; serverNow: string; className?: string }) {
+  const left = useTimeLeft(deadline, serverNow)
   return (
     <span className={className} suppressHydrationWarning>
       {left > 0 ? `${formatCountdown(left)} left` : 'Time’s up'}

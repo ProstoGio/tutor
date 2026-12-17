@@ -49,7 +49,7 @@ Exact versions are pinned at install time after reading `node_modules/next/dist/
   4. If step 3 fails, the server deletes the just-created Auth user (compensation). A profile-less signed-in user is also caught on next login and sent to a "finish registration" form — never left dangling.
   5. Verification email sent; password reset via Firebase.
 - **Session**: `tutor_session`, httpOnly, Secure (prod), SameSite=Lax, 7 days (Firebase max is 14). Every protected page/action: `verifySessionCookie(…, true)` → load profile → role check. Logout revokes refresh tokens (all devices on explicit "sign out everywhere"; normal logout clears this device).
-- **Routing**: `/` landing · `/login` · `/register` · `/app` → redirects by role · `/app/profile`, `/app/quizzes`, `/app/quizzes/[quizId]/attempt` (student) · `/admin/*` (admin). `proxy`/middleware only does a cheap cookie-presence redirect; the real check is server-side in each layout and action.
+- **Routing**: `/` landing · `/login` · `/register` · `/app` → redirects by role · `/app/profile`, `/app/quizzes`, `/app/quizzes/[quizId]` (student: start, take, results and review) · `/admin/*` (admin). `proxy`/middleware only does a cheap cookie-presence redirect; the real check is server-side in each layout and action.
 
 ---
 
@@ -82,10 +82,11 @@ quizzes/{quizId}                { number, grade, topicId, subtopicIds[], duratio
                                   currentVersion, questionCount, totalPoints, createdAt, updatedAt }
 quizzes/{quizId}/versions/{v}   { immutable: questions[] incl. answer keys, durationMin, topic/subtopic names snapshot }
 
-quizAttempts/{attemptId}        { uid, quizId, quizNumber, version, grade, yearId, startedAt, deadline (server),
-                                  submittedAt?, status:"in_progress"|"submitted"|"expired_submitted",
-                                  answers{qid: value}, results{qid:{correct|incorrect|pending, points}},
-                                  score, correct, incorrect, pending, timeSpentSec, invalidatedByReset?:{by, at} }
+quizAttempts/{quizId}_{uid}_{round}   { uid, quizId, quizNumber, version, grade, round, startedAt, deadline (server clock),
+                                  status:"in_progress"|"submitted", answers{qid: value}, updatedAt,
+                                  after submit: submittedAt, endedBy:"submitted"|"time-up", results{qid}, correct, incorrect,
+                                  unanswered, pending, pointsAwarded, pointsPossible, scorePct|null, timeSpentSec, day, yearId }
+                                  // round = resets so far + 1, so a double start can only create one attempt (src/lib/attempts.ts)
 
 gradeTransitionRequests/{id}    { uid, fromGrade:11, toGrade:12, yearId, status:"pending"|"approved"|"declined", decidedBy, decidedAt }
 adminNotifications/{id}         { type, refPath, title, read:false, createdAt }

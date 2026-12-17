@@ -1,5 +1,6 @@
 import 'server-only'
 import { Timestamp } from 'firebase-admin/firestore'
+import { finishExpired } from './attempts'
 import { db } from './firebase'
 import type { QuizListItem, QuizState, TopicOption } from '../quizzes'
 import type { Grade } from '../school-year'
@@ -41,12 +42,23 @@ export interface Quizset {
 }
 
 export async function readQuizset(uid: string, grade: Grade): Promise<Quizset> {
-  const [quizSnap, statusSnap, topicSnap, subSnap] = await Promise.all([
+  const statusCol = db().collection(`users/${uid}/quizStatus`)
+  const [quizSnap, firstStatus, topicSnap, subSnap] = await Promise.all([
     db().collection('quizzes').where('grade', '==', grade).where('status', '==', 'published').get(),
-    db().collection(`users/${uid}/quizStatus`).get(),
+    statusCol.get(),
     db().collection('topics').get(),
     db().collection('subtopics').get(),
   ])
+
+  // A quiz whose time ran out while the student was away is graded now, so it shows as completed.
+  const running = firstStatus.docs.flatMap((d) => {
+    const s = d.data()
+    return s.state === 'in_progress' && typeof s.attemptId === 'string' && s.deadline instanceof Timestamp
+      ? [{ quizId: d.id, attemptId: s.attemptId as string, deadline: s.deadline.toMillis() }]
+      : []
+  })
+  const finished = running.length ? await finishExpired(uid, running) : []
+  const statusSnap = finished.length ? await statusCol.get() : firstStatus
 
   const topics = new Map(topicSnap.docs.map((d) => [d.id, named(d)]))
   const subtopics = new Map(subSnap.docs.map((d) => [d.id, named(d)]))

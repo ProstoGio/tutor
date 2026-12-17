@@ -4,13 +4,23 @@
 
 type Data = Record<string, unknown>
 
+/** Copies plain objects and arrays; keeps class instances (Timestamps, FieldValues) as they are,
+ *  like real Firestore reads do. */
+function clone<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(clone) as T
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) as T
+  }
+  return v
+}
+
 export function fakeFirestore(initial: Record<string, Data> = {}) {
   const store = new Map<string, Data>(Object.entries(initial))
   let auto = 0
 
   const snap = (path: string) => {
     const data = store.get(path)
-    return { id: path.split('/').pop()!, exists: data !== undefined, data: () => (data ? structuredClone(data) : undefined), ref: docRef(path) }
+    return { id: path.split('/').pop()!, exists: data !== undefined, data: () => (data ? clone(data) : undefined), ref: docRef(path) }
   }
 
   function docRef(path: string): any {

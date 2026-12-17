@@ -3,6 +3,7 @@ import { ArrowRight, CircleCheck, Clock, ListChecks, Sigma } from 'lucide-react'
 import { quizTitle, type QuizListItem } from '@/lib/quizzes'
 import { ButtonLink } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
+import { StartButton } from '../attempt/StartButton'
 import { Countdown } from './Countdown'
 
 /** The compact details window opened from a quiz row, with the one big action. */
@@ -19,17 +20,13 @@ export function QuizDetails({ quiz, serverNow, onClose }: { quiz: QuizListItem |
               <ButtonLink href={`/app/quizzes/${quiz.id}`} variant="primary" size="lg" block>
                 Review answers
               </ButtonLink>
-            ) : (
-              <ButtonLink
-                href={`/app/quizzes/${quiz.id}`}
-                variant="primary"
-                size="lg"
-                block
-                className="qd__start"
-              >
-                {quiz.state === 'in-progress' ? 'Continue quiz' : 'Start quiz'}
+            ) : quiz.state === 'in-progress' ? (
+              <ButtonLink href={`/app/quizzes/${quiz.id}`} variant="primary" size="lg" block className="qd__start">
+                Continue quiz
                 <ArrowRight size={18} aria-hidden="true" className="btn__arrow" />
               </ButtonLink>
+            ) : (
+              <StartButton quizId={quiz.id} />
             )}
           </div>
         )

@@ -1,0 +1,324 @@
+'use client'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { ArrowLeft, ArrowRight, Check, CloudOff, LoaderCircle, Send, Timer } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { saveAnswersAction, submitAttemptAction } from '@/app/app/quizzes/[quizId]/actions'
+import { answeredCount, isAnswered, type Answers, type LiveAttempt } from '@/lib/attempts'
+import { formatCountdown, quizTitle } from '@/lib/quizzes'
+import type { AnswerValue } from '@/lib/schema'
+import { useTimeLeft } from '../quizzes/Countdown'
+import { Button } from '../ui/Button'
+import { ConfirmDialog } from '../ui/Dialog'
+import { Alert } from '../ui/State'
+import { QuestionInput, typeHint } from './QuestionInput'
+import './attempt.css'
+
+type SaveState = 'saved' | 'dirty' | 'saving' | 'error' | 'closed'
+
+const SAVE_DELAY = 800
+
+/** The timed quiz: one question at a time, a navigator, the timer, autosave and submission.
+ *  The server owns the deadline and the grading; this page only draws and sends answers. */
+export function QuizAttempt({ attempt }: { attempt: LiveAttempt }) {
+  const { quiz, questions, attemptId } = attempt
+  const router = useRouter()
+  const reduce = useReducedMotion()
+
+  const [answers, setAnswers] = useState<Answers>(attempt.answers)
+  const [index, setIndex] = useState(() => Math.max(0, questions.findIndex((q) => !isAnswered(attempt.answers[q.id]))))
+  const [direction, setDirection] = useState(1)
+  const [save, setSave] = useState<SaveState>('saved')
+  const [confirming, setConfirming] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+
+  const left = useTimeLeft(attempt.deadline, attempt.serverNow)
+  const timeUp = left <= 0
+  const answered = answeredCount(questions, answers)
+  const q = questions[index]
+
+  /* ---------- autosave: one request at a time, always the latest answers ---------- */
+  const latest = useRef(answers)
+  const inFlight = useRef(false)
+  const again = useRef(false)
+  const timer = useRef<number | undefined>(undefined)
+  // Retries call the latest flush through this ref (a callback can't name itself before it exists).
+  const retry = useRef<() => void>(() => {})
+
+  const flush = useCallback(async () => {
+    window.clearTimeout(timer.current)
+    if (inFlight.current) {
+      again.current = true
+      return
+    }
+    inFlight.current = true
+    setSave('saving')
+    const res = await saveAnswersAction(attemptId, latest.current)
+    inFlight.current = false
+    if (!res.ok) {
+      setSave('error')
+      if (res.signedOut) router.push('/login')
+      // Retry on its own; the answers stay on this page meanwhile.
+      timer.current = window.setTimeout(() => retry.current(), 4000)
+      return
+    }
+    if ('closed' in res.data) {
+      setSave('closed')
+      return
+    }
+    if (again.current) {
+      again.current = false
+      retry.current()
+    } else setSave('saved')
+  }, [attemptId, router])
+
+  useEffect(() => {
+    retry.current = () => void flush()
+  }, [flush])
+
+  function answer(id: string, value: AnswerValue | null) {
+    const next = { ...latest.current }
+    if (value === null || !isAnswered(value)) delete next[id]
+    else next[id] = value
+    latest.current = next
+    setAnswers(next)
+    setSave('dirty')
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => void flush(), SAVE_DELAY)
+  }
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  // Leaving with unsaved typing: ask the browser to warn first.
+  useEffect(() => {
+    if (save !== 'dirty' && save !== 'saving' && save !== 'error') return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [save])
+
+  /* ---------- submit ---------- */
+  const submit = useCallback(async () => {
+    setSubmitting(true)
+    setSubmitError(null)
+    window.clearTimeout(timer.current)
+    const res = await submitAttemptAction(attemptId, latest.current)
+    if (!res.ok) {
+      setSubmitting(false)
+      setConfirming(false)
+      setSubmitError(res.error)
+      if (res.signedOut) router.push('/login')
+      return
+    }
+    setSave('saved')
+    router.replace(`/app/quizzes/${quiz.id}?done=1`)
+    router.refresh()
+  }, [attemptId, quiz.id, router])
+
+  // Time's up: hand in what's there. The server grades with its own deadline either way.
+  const autoSubmitted = useRef(false)
+  useEffect(() => {
+    if (!timeUp || autoSubmitted.current) return
+    autoSubmitted.current = true
+    // Deferred so the state change happens outside this effect's render pass.
+    const id = window.setTimeout(() => void submit(), 0)
+    return () => window.clearTimeout(id)
+  }, [timeUp, submit])
+
+  function go(to: number) {
+    if (to < 0 || to >= questions.length || to === index) return
+    setDirection(to > index ? 1 : -1)
+    setIndex(to)
+    document.getElementById('qa-question')?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+  }
+
+  const totalMs = quiz.durationMin * 60_000
+  const urgency = timeUp ? 'over' : left <= 60_000 ? 'critical' : left <= Math.min(5 * 60_000, totalMs / 4) ? 'low' : 'ok'
+  const locked = submitting || timeUp
+
+  return (
+    <main id="main" className="qa">
+      <div className="qa__wrap container">
+        <header className="qa__head">
+          <div className="qa__title">
+            <h1>{quizTitle(quiz.number)}</h1>
+            <p>
+              {quiz.topicName}
+              {quiz.subtopicNames.length > 0 && <span className="qa__subs">{quiz.subtopicNames.join(', ')}</span>}
+            </p>
+          </div>
+          <div className={`qa-timer qa-timer--${urgency}`} role="timer" aria-label="Time left">
+            <Timer size={18} aria-hidden="true" />
+            <span className="qa-timer__digits num" suppressHydrationWarning>
+              {formatCountdown(left)}
+            </span>
+            <span className="qa-timer__track" aria-hidden="true">
+              <span className="qa-timer__fill" style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / totalMs))})` }} suppressHydrationWarning />
+            </span>
+          </div>
+        </header>
+
+        <div className="qa__body">
+          <section className="qa__stage" aria-labelledby="qa-question-label">
+            <div id="qa-question" className="qa__anchor" />
+            <AnimatePresence mode="wait" initial={false} custom={direction}>
+              <motion.article
+                key={q.id}
+                className="qa-card"
+                custom={direction}
+                initial={reduce ? { opacity: 0 } : { opacity: 0, x: direction * 24 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, x: direction * -24 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <p className="qa-card__meta" id="qa-question-label">
+                  <span className="qa-card__num">
+                    Question {index + 1}
+                    <span className="qa-card__of"> of {questions.length}</span>
+                  </span>
+                  <span>
+                    {q.points} {q.points === 1 ? 'point' : 'points'} · {typeHint(q)}
+                  </span>
+                </p>
+                <QuestionInput question={q} value={answers[q.id]} onChange={(v) => answer(q.id, v)} disabled={locked} />
+              </motion.article>
+            </AnimatePresence>
+
+            <nav className="qa__steps" aria-label="Question navigation">
+              <Button onClick={() => go(index - 1)} disabled={index === 0} icon={<ArrowLeft size={18} aria-hidden="true" />}>
+                Previous
+              </Button>
+              {index < questions.length - 1 ? (
+                <Button variant="primary" onClick={() => go(index + 1)}>
+                  Next
+                  <ArrowRight size={18} aria-hidden="true" />
+                </Button>
+              ) : (
+                <Button variant="primary" onClick={() => setConfirming(true)} disabled={locked} icon={<Send size={17} aria-hidden="true" />}>
+                  Submit quiz
+                </Button>
+              )}
+            </nav>
+          </section>
+
+          <aside className="qa__side" aria-label="Progress">
+            <div className="qa-progress">
+              <p className="qa-progress__label">
+                <span className="num">{answered}</span> of <span className="num">{questions.length}</span> answered
+              </p>
+              <span className="qa-progress__bar" aria-hidden="true">
+                <span style={{ transform: `scaleX(${questions.length ? answered / questions.length : 0})` }} />
+              </span>
+            </div>
+
+            <ol className="qa-nav" aria-label="Questions">
+              {questions.map((item, i) => {
+                const done = isAnswered(answers[item.id])
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className={`qa-nav__dot${done ? ' is-done' : ''}${i === index ? ' is-current' : ''}`}
+                      aria-current={i === index ? 'step' : undefined}
+                      aria-label={`Question ${i + 1}, ${done ? 'answered' : 'not answered'}`}
+                      onClick={() => go(i)}
+                    >
+                      <span className="num">{i + 1}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+
+            <SaveStatus state={save} />
+
+            {/* Quiet until every question is answered, so it doesn't compete with "Next". */}
+            <Button
+              variant={answered === questions.length ? 'primary' : 'secondary'}
+              block
+              onClick={() => setConfirming(true)}
+              disabled={locked}
+              icon={<Send size={17} aria-hidden="true" />}
+            >
+              Submit quiz
+            </Button>
+          </aside>
+        </div>
+
+        {submitError && (
+          <div className="qa__error">
+            <Alert tone="error" live>
+              {submitError}{' '}
+              <button type="button" className="qa__retry" onClick={() => void submit()}>
+                Try again
+              </button>
+            </Alert>
+          </div>
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={confirming && !timeUp}
+        title="Submit this quiz?"
+        confirmLabel="Submit"
+        busy={submitting}
+        onConfirm={() => void submit()}
+        onCancel={() => setConfirming(false)}
+      >
+        {answered === questions.length ? (
+          <p>You answered every question. After submitting, the quiz is locked and you’ll see your results.</p>
+        ) : (
+          <p>
+            <strong className="num">{questions.length - answered}</strong> of {questions.length} questions{' '}
+            {questions.length - answered === 1 ? 'is' : 'are'} still unanswered. After submitting, the quiz is locked and you can’t change your answers.
+          </p>
+        )}
+      </ConfirmDialog>
+
+      {timeUp && (
+        <div className="qa-over" role="alertdialog" aria-modal="true" aria-labelledby="qa-over-title">
+          <div className="qa-over__card">
+            <Timer size={28} aria-hidden="true" />
+            <h2 id="qa-over-title">Time’s up</h2>
+            <p>{submitError ? 'Your answers are saved. Submitting didn’t go through yet.' : 'Handing in your answers…'}</p>
+            {submitError ? (
+              <Button variant="primary" onClick={() => void submit()} loading={submitting} loadingText="Submitting">
+                Try again
+              </Button>
+            ) : (
+              <LoaderCircle className="qa-over__spin" size={22} aria-hidden="true" />
+            )}
+          </div>
+        </div>
+      )}
+    </main>
+  )
+}
+
+function SaveStatus({ state }: { state: SaveState }) {
+  const content = {
+    saved: (
+      <>
+        <Check size={15} aria-hidden="true" /> All answers saved
+      </>
+    ),
+    dirty: <>Saving soon…</>,
+    saving: (
+      <>
+        <LoaderCircle className="qa-save__spin" size={15} aria-hidden="true" /> Saving…
+      </>
+    ),
+    error: (
+      <>
+        <CloudOff size={15} aria-hidden="true" /> Not saved yet, retrying
+      </>
+    ),
+    closed: <>Time’s up: answers are closed</>,
+  }[state]
+  return (
+    <p className={`qa-save qa-save--${state}`} role="status">
+      {content}
+    </p>
+  )
+}
