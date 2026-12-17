@@ -1,6 +1,6 @@
 'use client'
 import { motion, useReducedMotion } from 'motion/react'
-import { ArrowLeft, Check, CircleDashed, Hourglass, Lock, Minus, X } from 'lucide-react'
+import { ArrowLeft, Check, CircleDashed, Contrast, Hourglass, Lock, Minus, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { formatDuration, toleranceLabel, type AttemptReview as Review, type ReviewQuestion } from '@/lib/attempts'
@@ -17,6 +17,7 @@ const dateFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tbilisi', day
 
 const STATUS: Record<QuestionStatus, { label: string; Icon: typeof Check }> = {
   correct: { label: 'Correct', Icon: Check },
+  partial: { label: 'Partly correct', Icon: Contrast },
   incorrect: { label: 'Incorrect', Icon: X },
   unanswered: { label: 'Not answered', Icon: Minus },
   pending: { label: 'Awaiting review', Icon: Hourglass },
@@ -92,18 +93,18 @@ export function AttemptReview({ review, justFinished }: { review: Review; justFi
 
 /* ---------- score ---------- */
 
-function ScoreRing({ pct }: { pct: number | null }) {
+export function ScoreRing({ pct }: { pct: number | null }) {
   const reduce = useReducedMotion()
   const r = 52
   const c = 2 * Math.PI * r
   const tone = pct === null ? 'pending' : pct >= 80 ? 'high' : pct >= 50 ? 'mid' : 'low'
   return (
-    <div className={`ring ring--${tone}`}>
+    <div className={`score-ring score-ring--${tone}`}>
       <svg viewBox="0 0 120 120" aria-hidden="true">
-        <circle className="ring__track" cx="60" cy="60" r={r} />
+        <circle className="score-ring__track" cx="60" cy="60" r={r} />
         {pct !== null && (
           <motion.circle
-            className="ring__fill"
+            className="score-ring__fill"
             cx="60"
             cy="60"
             r={r}
@@ -114,15 +115,15 @@ function ScoreRing({ pct }: { pct: number | null }) {
           />
         )}
       </svg>
-      <p className="ring__value">
+      <p className="score-ring__value">
         {pct === null ? (
-          <span className="ring__pending">Awaiting review</span>
+          <span className="score-ring__pending">Awaiting review</span>
         ) : (
           <>
             <span className="num">
               <CountUp value={pct} format={(n) => String(Math.round(n))} />
             </span>
-            <span className="ring__pct">%</span>
+            <span className="score-ring__pct">%</span>
           </>
         )}
       </p>
@@ -130,10 +131,11 @@ function ScoreRing({ pct }: { pct: number | null }) {
   )
 }
 
-function Tally({ review }: { review: Review }) {
+export function Tally({ review }: { review: Review }) {
   const o = review.outcome
   const items = [
     { key: 'correct', label: 'Correct', value: o.correct },
+    ...(o.partial ? [{ key: 'partial', label: 'Partly correct', value: o.partial }] : []),
     { key: 'incorrect', label: 'Incorrect', value: o.incorrect },
     { key: 'unanswered', label: 'Not answered', value: o.unanswered },
     ...(o.pending ? [{ key: 'pending', label: 'Awaiting review', value: o.pending }] : []),
@@ -150,7 +152,7 @@ function Tally({ review }: { review: Review }) {
   )
 }
 
-function Facts({ review }: { review: Review }) {
+export function Facts({ review }: { review: Review }) {
   const o = review.outcome
   return (
     <dl className="facts">
@@ -210,7 +212,7 @@ function Summary({ review }: { review: Review }) {
 
 /* ---------- questions ---------- */
 
-function ReviewCard({ q, n }: { q: ReviewQuestion; n: number }) {
+export function ReviewCard({ q, n }: { q: ReviewQuestion; n: number }) {
   const { label, Icon } = STATUS[q.result.status]
   return (
     <article className={`qr-card qr-card--${q.result.status}`} aria-labelledby={`qr-${q.id}`}>

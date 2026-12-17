@@ -33,6 +33,8 @@ export interface ActivityItem {
   endedBy: EndedBy
   questionCount: number
   correct: number
+  /** Written answers the tutor gave part of the points. */
+  partial: number
   incorrect: number
   unanswered: number
   /** Long answers waiting for the tutor's marking. */
@@ -144,6 +146,7 @@ export interface YearSummary {
   completed: number
   questions: number
   correct: number
+  partial: number
   incorrect: number
   unanswered: number
   pending: number
@@ -220,6 +223,7 @@ export function summarizeYear(
     completed: items.length,
     questions: sum((i) => i.questionCount),
     correct: sum((i) => i.correct),
+    partial: sum((i) => i.partial),
     incorrect: sum((i) => i.incorrect),
     unanswered: sum((i) => i.unanswered),
     pending: sum((i) => i.pending),

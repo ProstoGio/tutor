@@ -27,7 +27,7 @@ const ID = /^[A-Za-z0-9_-]{1,200}$/
 
 /* ---------- quiz versions (immutable, so safe to keep in memory) ---------- */
 
-interface Version {
+export interface Version {
   questions: Question[]
   public: PublicQuestion[]
   header: QuizHeader
@@ -35,7 +35,7 @@ interface Version {
 
 const versionCache = new Map<string, Version>()
 
-async function readVersion(quizId: string, version: number): Promise<Version> {
+export async function readVersion(quizId: string, version: number): Promise<Version> {
   const key = `${quizId}/${version}`
   const hit = versionCache.get(key)
   if (hit) return hit
@@ -177,6 +177,7 @@ export async function finishAttempt(uid: string, attemptId: string, raw?: unknow
 
     const summary = {
       correct: result.correct,
+      partial: result.partial,
       incorrect: result.incorrect,
       unanswered: result.unanswered,
       pending: result.pending,
@@ -273,7 +274,7 @@ export async function readQuizPage(uid: string, grade: Grade, quizId: string): P
   return { kind: 'start', quiz: (await readVersion(quizId, q.currentVersion)).header }
 }
 
-async function toReview(attemptId: string, a: FirebaseFirestore.DocumentData): Promise<AttemptReview> {
+export async function toReview(attemptId: string, a: FirebaseFirestore.DocumentData): Promise<AttemptReview> {
   const version = await readVersion(a.quizId, a.version)
   const answers = cleanAnswers(version.public, a.answers)
   const results = (a.results ?? {}) as Record<string, never>
@@ -284,6 +285,7 @@ async function toReview(attemptId: string, a: FirebaseFirestore.DocumentData): P
     questions: version.questions.map((q) => toReviewQuestion(q, answers[q.id], results[q.id])),
     outcome: {
       correct: num(a.correct),
+      partial: num(a.partial),
       incorrect: num(a.incorrect),
       unanswered: num(a.unanswered),
       pending: num(a.pending),

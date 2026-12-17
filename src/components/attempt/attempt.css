@@ -635,43 +635,43 @@
   gap: var(--s-5);
 }
 
-/* Score ring */
-.ring {
+/* Score ring (named apart from the profile's .ring: all stylesheets are global) */
+.score-ring {
   position: relative;
   width: 8.5rem;
   aspect-ratio: 1;
 }
 
-.ring svg {
+.score-ring svg {
   width: 100%;
   height: 100%;
   transform: rotate(-90deg);
 }
 
-.ring__track,
-.ring__fill {
+.score-ring__track,
+.score-ring__fill {
   fill: none;
   stroke-width: 10;
 }
 
-.ring__track {
+.score-ring__track {
   stroke: var(--paper-sunk);
 }
 
-.ring__fill {
+.score-ring__fill {
   stroke: var(--prussian);
   stroke-linecap: round;
 }
 
-.ring--high .ring__fill {
+.score-ring--high .score-ring__fill {
   stroke: var(--correct);
 }
 
-.ring--low .ring__fill {
+.score-ring--low .score-ring__fill {
   stroke: var(--amber);
 }
 
-.ring__value {
+.score-ring__value {
   position: absolute;
   inset: 0;
   display: flex;
@@ -683,13 +683,13 @@
   line-height: 1;
 }
 
-.ring__pct {
+.score-ring__pct {
   margin-left: 2px;
   color: var(--graphite);
   font-size: var(--t-xl);
 }
 
-.ring__pending {
+.score-ring__pending {
   max-width: 6rem;
   color: var(--amber);
   font-family: var(--font-ui);
@@ -726,6 +726,10 @@
 
 .tally__item--correct {
   border-left-color: var(--correct);
+}
+
+.tally__item--partial {
+  border-left-color: var(--act-2);
 }
 
 .tally__item--incorrect {
@@ -767,7 +771,7 @@
   text-align: center;
 }
 
-.results .ring {
+.results .score-ring {
   width: 9.5rem;
 }
 
@@ -807,6 +811,10 @@
   border-left-color: var(--signal);
 }
 
+.qr-card--partial {
+  border-left-color: var(--act-2);
+}
+
 .qr-card--pending {
   border-left-color: var(--amber);
 }
@@ -840,6 +848,10 @@
 
 .qr-card--incorrect .qr-card__status {
   color: var(--signal);
+}
+
+.qr-card--partial .qr-card__status {
+  color: var(--correct);
 }
 
 .qr-card--pending .qr-card__status {

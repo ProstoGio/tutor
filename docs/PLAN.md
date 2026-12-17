@@ -71,7 +71,7 @@ users/{uid}/years/{yearId}/activity/{attemptId}  { quizId, quizNumber, topicName
                                   submittedAt, status:"graded"|"awaiting-review", endedBy:"submitted"|"time-up",
                                   questionCount, correct, incorrect, unanswered, pending, pointsAwarded, pointsPossible,
                                   scorePct|null, timeSpentSec }   // one per finished attempt; calendar, list and stats derive from these
-users/{uid}/quizStatus/{quizId} { state:"available"|"in_progress"|"completed", attemptId, deadline?, resetCount }
+users/{uid}/quizStatus/{quizId} { state:"available"|"in_progress"|"completed", attemptId, deadline?, resetCount, lastAttemptId?, reopenedAt?, reopenedBy? }
 
 studentsPrivate/{uid}           { notes, schedule[], startedWithTutorOn, updatedAt, updatedBy }  // admin only
 
@@ -111,7 +111,9 @@ Why this shape
 
 **Expired attempts** finalised lazily on any read and by the daily cron sweep.
 
-**Manual review** of long answers: admin queue; awarding points updates the attempt and year stats in a transaction; audit-logged.
+**Manual review** of long answers (built): `/admin/marking` lists attempts with `pending > 0`; `/admin/attempts/[attemptId]` shows answers, keys and marking notes. Saving marks (whole points 0..max, optional comment) recounts the attempt via `summarize()`, rewrites its activity doc (status `graded` once nothing is pending) and the quiz badge's `scorePct`, all in one transaction with an `attempt.mark` audit log. Some-but-not-all points ⇒ status `partial` ("Partly correct"). Re-marking is allowed.
+
+**Reopen** (built): from the same attempt page; only the student's current completed attempt can reopen. Sets `quizStatus` to `available`, `resetCount+1` (so the next attempt id is `…_{round+1}`), stamps `reopenedAt/By/Reason` on the old attempt, audit log `quiz.reopen`. Nothing is deleted.
 
 **School-year rollover** (Vercel Cron daily at 00:15 Tbilisi + lazy check on every login; idempotent via `appSettings.currentSchoolYear`): new `years/{yearId}` per student, grade +1 for 7–10, 11 → `paused-at-11` (student is asked on return: continue to 12? yes → request + admin notification; no → stays 11, not promoted), 12 → `graduated`. Previous years untouched.
 

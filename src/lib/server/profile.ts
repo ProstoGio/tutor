@@ -51,6 +51,7 @@ export function toActivityItem(id: string, d: FirebaseFirestore.DocumentData): A
     endedBy,
     questionCount: num(d.questionCount),
     correct: num(d.correct),
+    partial: num(d.partial),
     incorrect: num(d.incorrect),
     unanswered: num(d.unanswered),
     pending: num(d.pending),

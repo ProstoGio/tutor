@@ -1,6 +1,6 @@
 'use client'
 import { motion } from 'motion/react'
-import { CircleCheck, CircleDashed, CircleMinus, CircleX } from 'lucide-react'
+import { CircleCheck, CircleDashed, CircleMinus, CircleX, Contrast } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { formatDuration, plural, type YearSummary } from '@/lib/activity'
 import { GlowCard } from '../motion/GlowCard'
@@ -88,9 +88,13 @@ function Tile({ label, value, note }: { label: string; value: ReactNode; note?: 
 
 /** LeetCode-style statistics for the selected school year, computed from the activity records. */
 export function StatsPanel({ s, yearLabel, viewer = 'self' }: { s: YearSummary; yearLabel: string; viewer?: 'self' | 'admin' }) {
-  const answered = s.correct + s.incorrect + s.pending + s.unanswered
+  const answered = s.correct + s.partial + s.incorrect + s.pending + s.unanswered
   const slices: Slice[] = [
     { key: 'correct', label: 'Correct', value: s.correct, color: 'var(--correct)', icon: <CircleCheck size={16} /> },
+    // Only appears once the tutor has given part marks for a written answer.
+    ...(s.partial > 0
+      ? [{ key: 'partial', label: 'Partly correct', value: s.partial, color: 'var(--act-2)', icon: <Contrast size={16} /> }]
+      : []),
     { key: 'pending', label: 'Awaiting review', value: s.pending, color: 'var(--amber)', icon: <CircleDashed size={16} /> },
     { key: 'incorrect', label: 'Incorrect', value: s.incorrect, color: 'var(--signal)', icon: <CircleX size={16} /> },
     { key: 'unanswered', label: 'Left blank', value: s.unanswered, color: 'var(--graphite-soft)', icon: <CircleMinus size={16} /> },

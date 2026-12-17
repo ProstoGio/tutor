@@ -11,7 +11,7 @@
 
    The deadline is set from the server clock when the attempt starts; the browser only draws it. */
 
-import { scoreAttempt, type AttemptScore } from './grading'
+import { scoreAttempt } from './grading'
 import type { AnswerValue, PublicQuestion, Question, QuestionResult } from './schema'
 
 /** Answers that arrive this long after the deadline (a slow network, the last keystroke) still count. */
@@ -77,6 +77,8 @@ export const acceptsAnswers = (now: number, deadline: number) => now <= deadline
 export interface AttemptOutcome {
   results: Record<string, QuestionResult>
   correct: number
+  /** Written answers the tutor gave some, not all, of the points. */
+  partial: number
   incorrect: number
   unanswered: number
   pending: number
@@ -87,22 +89,36 @@ export interface AttemptOutcome {
   status: 'graded' | 'awaiting-review'
 }
 
-export function outcome(questions: Question[], answers: Answers): AttemptOutcome {
-  const s: AttemptScore = scoreAttempt(questions, answers)
-  const pendingPoints = Object.values(s.results)
-    .filter((r) => r.status === 'pending')
-    .reduce((sum, r) => sum + r.possible, 0)
+/** Recounts an attempt from its per-question results. Used at submission and again after marking,
+ *  so the numbers can only ever come from the results themselves. */
+export function summarize(results: Record<string, QuestionResult>): AttemptOutcome {
+  const all = Object.values(results)
+  const count = (st: QuestionResult['status']) => all.filter((r) => r.status === st).length
+  const pointsAwarded = all.reduce((n, r) => n + r.awarded, 0)
+  const pointsPossible = all.reduce((n, r) => n + r.possible, 0)
+  const decided = all.filter((r) => r.status !== 'pending').reduce((n, r) => n + r.possible, 0)
+  const pending = count('pending')
   return {
-    results: s.results,
-    correct: s.correct,
-    incorrect: s.incorrect,
-    unanswered: s.unanswered,
-    pending: s.pending,
-    pointsAwarded: s.awarded,
-    pointsPossible: s.possible,
-    scorePct: s.possible - pendingPoints > 0 ? s.score : null,
-    status: s.pending > 0 ? 'awaiting-review' : 'graded',
+    results,
+    correct: count('correct'),
+    partial: count('partial'),
+    incorrect: count('incorrect'),
+    unanswered: count('unanswered'),
+    pending,
+    pointsAwarded,
+    pointsPossible,
+    scorePct: decided > 0 ? Math.round((pointsAwarded / decided) * 1000) / 10 : null,
+    status: pending > 0 ? 'awaiting-review' : 'graded',
   }
+}
+
+export function outcome(questions: Question[], answers: Answers): AttemptOutcome {
+  return summarize(scoreAttempt(questions, answers).results)
+}
+
+/** The status a written answer gets from the points the tutor gave it. */
+export function markStatus(awarded: number, possible: number): QuestionResult['status'] {
+  return awarded >= possible ? 'correct' : awarded <= 0 ? 'incorrect' : 'partial'
 }
 
 /* ---------- what the pages receive ---------- */

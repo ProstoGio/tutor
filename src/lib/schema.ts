@@ -137,7 +137,8 @@ export type AnswerValue = string | string[]
 
 export const answerValueSchema = z.union([z.string().max(10_000), z.array(z.string().max(40)).max(12)])
 
-export type QuestionStatus = 'correct' | 'incorrect' | 'unanswered' | 'pending'
+/** 'partial' only comes from the tutor marking a written answer with some, not all, of its points. */
+export type QuestionStatus = 'correct' | 'partial' | 'incorrect' | 'unanswered' | 'pending'
 export interface QuestionResult {
   status: QuestionStatus
   awarded: number

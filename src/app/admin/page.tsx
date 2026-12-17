@@ -7,6 +7,7 @@ import { Reveal, RevealGroup, RevealItem } from '@/components/motion/Reveal'
 import { formatMonthDay } from '@/lib/activity'
 import { currentSchoolYear, GRADES, schoolYearLabel } from '@/lib/school-year'
 import { listStudents } from '@/lib/server/admin'
+import { countMarkingQueue } from '@/lib/server/admin-attempts'
 import { readCalendarSettings } from '@/lib/server/profile'
 import { adminPage } from '@/lib/server/session'
 
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: 'Admin' }
 /* The tutor's overview: real counts from Firestore, nothing estimated. */
 export default async function AdminHome() {
   await adminPage()
-  const [students, settings] = await Promise.all([listStudents(), readCalendarSettings()])
+  const [students, settings, toMark] = await Promise.all([listStudents(), readCalendarSettings(), countMarkingQueue()])
   const year = currentSchoolYear()
   const newThisYear = students.filter((s) => s.joinedYearId === year).length
   const byGrade = GRADES.map((g) => ({ grade: g, count: students.filter((s) => s.grade === g).length }))
@@ -35,6 +36,15 @@ export default async function AdminHome() {
               <p className="admin-tile__label">Registered students</p>
               <p className="admin-tile__value num">{students.length}</p>
               <p className="admin-tile__note">{newThisYear} joined in {schoolYearLabel(year)}</p>
+            </GlowCard>
+          </RevealItem>
+          <RevealItem>
+            <GlowCard className="admin-tile">
+              <p className="admin-tile__label">Quizzes to mark</p>
+              <p className="admin-tile__value num">{toMark}</p>
+              <p className="admin-tile__note">
+                <Link href="/admin/marking">{toMark ? 'Mark written answers' : 'Open marking'}</Link>
+              </p>
             </GlowCard>
           </RevealItem>
           <RevealItem>

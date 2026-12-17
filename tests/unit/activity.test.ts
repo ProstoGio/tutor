@@ -14,6 +14,7 @@ const item = (day: string, over: Partial<ActivityItem> = {}): ActivityItem => ({
   endedBy: 'submitted',
   questionCount: 4,
   correct: 3,
+  partial: 0,
   incorrect: 1,
   unanswered: 0,
   pending: 0,

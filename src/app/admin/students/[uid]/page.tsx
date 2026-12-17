@@ -2,9 +2,11 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, Cake, Mail, Phone } from 'lucide-react'
+import { AttemptList } from '@/components/admin/AttemptList'
 import { ProfileView } from '@/components/profile/ProfileView'
 import { formatDayShort } from '@/lib/activity'
 import { currentSchoolYear, pickYear, profileYears, tbilisiDay } from '@/lib/school-year'
+import { listStudentAttempts } from '@/lib/server/admin-attempts'
 import { readCalendarSettings, readProfileYear } from '@/lib/server/profile'
 import { adminPage } from '@/lib/server/session'
 import { readContact, readStudentProfile } from '@/lib/server/students'
@@ -31,7 +33,12 @@ export default async function AdminStudentPage({
   const current = currentSchoolYear(now)
   const years = profileYears(profile.joinedYearId, current)
   const yearId = pickYear(years, (await searchParams).year, current)
-  const [settings, year, contact] = await Promise.all([readCalendarSettings(), readProfileYear(uid, yearId), readContact(uid)])
+  const [settings, year, contact, attempts] = await Promise.all([
+    readCalendarSettings(),
+    readProfileYear(uid, yearId),
+    readContact(uid),
+    listStudentAttempts(uid),
+  ])
 
   return (
     <main id="main" className="app-main">
@@ -68,6 +75,19 @@ export default async function AdminStudentPage({
           </section>
         }
       />
+      <div className="container">
+        <section className="admin-card att-section" aria-labelledby="attempts-title">
+          <h2 className="admin-card__title" id="attempts-title">
+            Quiz attempts
+          </h2>
+          <p className="att-section__lede">Open one to see the answers, mark written ones, or reopen the quiz.</p>
+          {attempts.length ? (
+            <AttemptList rows={attempts} from="student" />
+          ) : (
+            <p className="admin-empty">No quizzes taken yet.</p>
+          )}
+        </section>
+      </div>
     </main>
   )
 }

@@ -39,6 +39,7 @@ export function fakeFirestore(initial: Record<string, Data> = {}) {
       get: async () => ({ docs: children().map(snap) }),
       listDocuments: async () => children().map(docRef),
       where: () => collectionRef(path),
+      limit: () => collectionRef(path),
     }
   }
 
