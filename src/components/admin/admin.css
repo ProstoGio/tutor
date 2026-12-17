@@ -2,6 +2,8 @@
 
 .admin {
   display: grid;
+  /* One column that never grows past the screen, whatever a card inside it holds. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-5);
 }
 
@@ -181,6 +183,7 @@ div.admin-empty {
 .person-list,
 .roster__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -274,6 +277,7 @@ div.admin-empty {
 /* ---------- roster ---------- */
 .roster {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-3);
 }
 
@@ -358,6 +362,17 @@ div.admin-empty {
 @media (max-width: 720px) {
   .roster__row {
     grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .roster__list {
+    padding-inline: var(--s-4);
+  }
+
+  /* Every grade and "Graduated" stay in view: the buttons wrap instead of scrolling off screen. */
+  .roster__grades {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    border-radius: calc(var(--r-control) + 4px);
   }
 
   .roster__joined,
@@ -1101,6 +1116,7 @@ a.att-list__row:focus-visible {
 
 .twelfth-admin__list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-2);
   margin: 0;
   padding: 0;

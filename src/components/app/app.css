@@ -94,10 +94,42 @@
   padding-block: var(--s-6) var(--s-9);
 }
 
-@media (max-width: 640px) {
+/* Phones and narrow windows: two rows. The logo and the switches stay on top; the section links get
+   the whole second row and scroll sideways if they still don't fit (the admin has five). */
+@media (max-width: 760px) {
   .app-header__inner {
-    gap: var(--s-3);
+    flex-wrap: wrap;
+    gap: 0 var(--s-3);
+    min-height: 3.5rem;
+    padding-top: var(--s-2);
   }
+
+  .app-header__me {
+    gap: var(--s-2);
+  }
+
+  .app-nav {
+    order: 3;
+    flex: 0 0 calc(100% + 2 * var(--s-4));
+    margin-inline: calc(-1 * var(--s-4));
+    padding: var(--s-1) var(--s-4) var(--s-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .app-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app-nav__link {
+    flex: none;
+    padding: var(--s-2) var(--s-3);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
 
   .app-header__name {
     display: none;
@@ -114,6 +146,13 @@
 
   .app-header__person--text .app-header__name {
     display: inline;
+  }
+}
+
+/* The smallest phones: the profile/overview link is already in the row of section links. */
+@media (max-width: 400px) {
+  .app-header__person {
+    display: none;
   }
 }
 

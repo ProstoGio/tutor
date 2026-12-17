@@ -3,6 +3,7 @@
 
 .qs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-6);
 }
 
@@ -176,6 +177,7 @@
 /* ---------- main column ---------- */
 .qs__main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-4);
   min-width: 0;
 }
@@ -247,6 +249,7 @@
 .qs__toolbar {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
@@ -302,6 +305,7 @@
 /* ---------- quiz rows ---------- */
 .qlist {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: var(--s-2);
   list-style: none;
@@ -601,4 +605,13 @@
 
 .quizset__notice {
   margin-bottom: var(--s-5);
+}
+
+/* Narrow screens: the status filter takes its own row and scrolls sideways if it still doesn't fit. */
+@media (max-width: 560px) {
+  .qs__toolbar .years {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    border-radius: calc(var(--r-control) + 4px);
+  }
 }

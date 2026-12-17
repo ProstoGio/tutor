@@ -701,11 +701,12 @@
   }
 
   .qe__actions {
+    flex-wrap: wrap;
     width: 100%;
   }
 
   .qe__actions > * {
-    flex: 1;
+    flex: 1 1 auto;
   }
 
   .qc {
