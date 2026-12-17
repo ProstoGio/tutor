@@ -598,3 +598,7 @@
     display: none;
   }
 }
+
+.quizset__notice {
+  margin-bottom: var(--s-5);
+}

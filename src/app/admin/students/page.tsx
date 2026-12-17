@@ -20,7 +20,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           <p className="admin__lede">{t('Open a student to see their calendar, quizzes, statistics and contact details.')}</p>
         </Reveal>
         <StudentsTable
-          initialGrade={isGrade(g) ? g : null}
+          initialGrade={params.grade === 'graduated' ? 'graduated' : isGrade(g) ? g : null}
           students={students.map(({ uid, name, surname, email, grade, status, joinedYearId }) => ({ uid, name, surname, email, grade, status, joinedYearId }))}
         />
       </div>

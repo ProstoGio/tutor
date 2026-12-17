@@ -25,21 +25,30 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   graduated: { label: 'Graduated', tone: 'badge--blue' },
 }
 
-/** Search by name or email, filter by grade; everything happens in the browser on the loaded roster. */
-export function StudentsTable({ students, initialGrade }: { students: StudentRow[]; initialGrade: number | null }) {
+/** A grade, every current student (null), or the graduated ones, who are hidden otherwise. */
+export type RosterFilter = number | null | 'graduated'
+
+/** Search by name or email, filter by grade; everything happens in the browser on the loaded roster.
+ *  Graduated students only show under their own filter. */
+export function StudentsTable({ students: everyone, initialGrade }: { students: StudentRow[]; initialGrade: RosterFilter }) {
   const t = useT()
   const lang = useLang()
   const [query, setQuery] = useState('')
-  const [grade, setGrade] = useState<number | null>(initialGrade)
+  const [grade, setGrade] = useState<RosterFilter>(initialGrade)
 
+  const graduated = everyone.filter((s) => s.status === 'graduated').length
+  const students = useMemo(
+    () => everyone.filter((s) => (grade === 'graduated') === (s.status === 'graduated')),
+    [everyone, grade],
+  )
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
     return students.filter(
-      (s) => (grade === null || s.grade === grade) && (!q || `${s.name} ${s.surname} ${s.email}`.toLowerCase().includes(q)),
+      (s) => (grade === null || grade === 'graduated' || s.grade === grade) && (!q || `${s.name} ${s.surname} ${s.email}`.toLowerCase().includes(q)),
     )
   }, [students, query, grade])
 
-  function pickGrade(g: number | null) {
+  function pickGrade(g: RosterFilter) {
     setGrade(g)
     const url = new URL(window.location.href)
     if (g === null) url.searchParams.delete('grade')
@@ -64,14 +73,16 @@ export function StudentsTable({ students, initialGrade }: { students: StudentRow
           />
         </label>
         <div className="years roster__grades" role="group" aria-label={t('Filter by grade')}>
-          {[null, ...GRADES].map((g) => {
+          {([null, ...GRADES, 'graduated'] as RosterFilter[]).map((g) => {
             const active = grade === g
             return (
               <button key={g ?? 'all'} type="button" className="years__option" aria-pressed={active} onClick={() => pickGrade(g)}>
                 {active && (
                   <motion.span layoutId="grade-pill" className="years__pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} aria-hidden="true" />
                 )}
-                <span className="years__label">{g === null ? t('All') : g}</span>
+                <span className="years__label">
+                  {g === null ? t('All') : g === 'graduated' ? `${t('Graduated')}${graduated ? ` ${graduated}` : ''}` : g}
+                </span>
               </button>
             )
           })}
@@ -84,7 +95,11 @@ export function StudentsTable({ students, initialGrade }: { students: StudentRow
 
       {shown.length === 0 ? (
         <div className="admin-card admin-empty">
-          {students.length === 0 ? t('No students yet. They appear here as soon as they register.') : t('No students match. Clear the search or pick another grade.')}
+          {students.length > 0
+            ? t('No students match. Clear the search or pick another grade.')
+            : grade === 'graduated'
+              ? t('No graduated students yet. Students who finish 12th grade move here on 1 September.')
+              : t('No students yet. They appear here as soon as they register.')}
         </div>
       ) : (
         <ul className="roster__list">

@@ -792,4 +792,6 @@ export const ka: Record<string, string> = {
   "There’s nothing to answer right now.": "ახლა საპასუხო არაფერია.",
   "This student isn’t waiting for a 12th-grade decision.": "ეს მოსწავლე მე-12 კლასის შესახებ გადაწყვეტილებას არ ელოდება.",
   "Your session has ended. Sign in again.": "სესია დასრულდა. თავიდან შედი.",
+  "You’ve graduated, so new quizzes are closed. Your past results stay on your profile.": "სკოლა დაამთავრე, ამიტომ ახალი ქვიზები დახურულია. წინა შედეგები პროფილზე რჩება.",
+  "No graduated students yet. Students who finish 12th grade move here on 1 September.": "კურსდამთავრებულები ჯერ არ არიან. მე-12 კლასის დასრულების შემდეგ მოსწავლეები აქ 1 სექტემბერს გადმოდიან.",
 }

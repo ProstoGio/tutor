@@ -20,7 +20,9 @@ export const generateMetadata = () => titled('Admin')
 /* The tutor's overview: real counts from Firestore, nothing estimated. */
 export default async function AdminHome() {
   await adminPage()
-  const [students, settings, toMark, requests, { lang }] = await Promise.all([listStudents(), readCalendarSettings(), countMarkingQueue(), pendingRequests(), getPrefs()])
+  const [roster, settings, toMark, requests, { lang }] = await Promise.all([listStudents(), readCalendarSettings(), countMarkingQueue(), pendingRequests(), getPrefs()])
+  // Graduated students are kept (their history stays) but left out of the overview; the Students page shows them on request.
+  const students = roster.filter((s) => s.status !== 'graduated')
   const t = makeT(lang)
   const year = currentSchoolYear()
   const newThisYear = students.filter((s) => s.joinedYearId === year).length
