@@ -19,14 +19,14 @@
   height: 3.5rem;
   padding: 0 var(--s-5) 0 var(--s-4);
   border-radius: 999px;
-  background: linear-gradient(180deg, #2a5fa3, var(--prussian));
+  background: linear-gradient(180deg, #2a5fa3, var(--primary));
   color: #fff;
   font-weight: 600;
   text-decoration: none;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.25),
-    0 12px 28px -10px rgb(31 78 140 / 0.7),
-    0 2px 6px rgb(23 32 47 / 0.15);
+    inset 0 1px 0 rgb(var(--hi-rgb) / 0.25),
+    0 12px 28px -10px rgb(var(--prussian-rgb) / 0.7),
+    0 2px 6px rgb(var(--shade-rgb) / 0.15);
   transition:
     transform 480ms var(--ease-spring),
     box-shadow 300ms var(--ease-out);
@@ -36,9 +36,9 @@
   color: #fff;
   transform: translateY(-3px) scale(1.03);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.25),
-    0 18px 36px -12px rgb(31 78 140 / 0.8),
-    0 2px 6px rgb(23 32 47 / 0.15);
+    inset 0 1px 0 rgb(var(--hi-rgb) / 0.25),
+    0 18px 36px -12px rgb(var(--prussian-rgb) / 0.8),
+    0 2px 6px rgb(var(--shade-rgb) / 0.15);
 }
 
 .fab__button:active {
@@ -138,10 +138,10 @@
   top: 4rem;
   z-index: 15;
   margin-bottom: var(--s-5);
-  background: rgb(245 247 250 / 0.8);
+  background: rgb(var(--paper-rgb) / 0.8);
   -webkit-backdrop-filter: blur(16px) saturate(170%);
   backdrop-filter: blur(16px) saturate(170%);
-  border-bottom: 1px solid rgb(23 32 47 / 0.07);
+  border-bottom: 1px solid rgb(var(--ink-rgb) / 0.07);
 }
 
 .qe__bar-inner {
@@ -163,7 +163,7 @@
 }
 
 .qe__back:hover {
-  background: rgb(23 32 47 / 0.06);
+  background: rgb(var(--ink-rgb) / 0.06);
 }
 
 .qe__title {
@@ -269,7 +269,7 @@
 }
 
 .qe__subs .subchip {
-  border: 1px solid rgb(23 32 47 / 0.12);
+  border: 1px solid rgb(var(--ink-rgb) / 0.12);
 }
 
 .qe__subs .subchip[aria-pressed='true'] {
@@ -351,11 +351,11 @@
   gap: var(--s-3);
   padding: var(--s-5) var(--s-5) var(--s-4) calc(var(--s-5) + 4px);
   border-radius: calc(var(--r-panel) + 4px);
-  background: rgb(255 255 255 / 0.85);
-  border: 1px solid rgb(23 32 47 / 0.08);
+  background: rgb(var(--glass-rgb) / 0.85);
+  border: 1px solid rgb(var(--ink-rgb) / 0.08);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 1px 2px rgb(23 32 47 / 0.04);
+    inset 0 1px 0 rgb(var(--hi-rgb) / 0.9),
+    0 1px 2px rgb(var(--shade-rgb) / 0.04);
   scroll-margin-top: 10rem;
   transition:
     box-shadow 300ms var(--ease-out),
@@ -369,16 +369,16 @@
   inset: var(--s-3) auto var(--s-3) 0;
   width: 4px;
   border-radius: 0 4px 4px 0;
-  background: var(--prussian);
+  background: var(--primary);
   transform: scaleY(0);
   transition: transform 420ms var(--ease-spring);
 }
 
 .qc:focus-within {
-  border-color: rgb(31 78 140 / 0.25);
+  border-color: rgb(var(--prussian-rgb) / 0.25);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 18px 40px -26px rgb(23 32 47 / 0.45);
+    inset 0 1px 0 rgb(var(--hi-rgb) / 0.9),
+    0 18px 40px -26px rgb(var(--shade-rgb) / 0.45);
 }
 
 .qc:focus-within::before {
@@ -386,7 +386,7 @@
 }
 
 .qc[data-ghost] {
-  background: rgb(255 255 255 / 0.45);
+  background: rgb(var(--glass-rgb) / 0.45);
   border-style: dashed;
 }
 
@@ -398,7 +398,7 @@
 }
 
 .qc[data-issue] {
-  border-color: rgb(180 35 24 / 0.45);
+  border-color: rgb(var(--signal-rgb) / 0.45);
 }
 
 .qc__head {
@@ -488,7 +488,7 @@
   height: 1.375rem;
   padding: 0;
   border: 2px solid var(--rule-strong);
-  background: #fff;
+  background: var(--paper-raised);
   color: #fff;
   cursor: pointer;
   transition:
@@ -573,7 +573,7 @@
 }
 
 .qc__icon:hover:not(:disabled) {
-  background: rgb(23 32 47 / 0.06);
+  background: rgb(var(--ink-rgb) / 0.06);
   color: var(--ink);
 }
 
@@ -672,13 +672,13 @@
   width: 1rem;
   height: 1rem;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(23 32 47 / 0.3);
+  background: var(--paper-raised);
+  box-shadow: 0 1px 3px rgb(var(--shade-rgb) / 0.3);
   transition: transform 420ms var(--ease-spring);
 }
 
 .switch input:checked + .switch__track {
-  background: var(--prussian);
+  background: var(--primary);
 }
 
 .switch input:checked + .switch__track::after {
@@ -734,9 +734,9 @@
   margin-inline: calc(var(--s-2) * -1);
   padding: var(--s-1);
   border-radius: var(--r-control);
-  background: #f4f6f9;
-  border: 1px solid rgb(23 32 47 / 0.07);
-  box-shadow: 0 6px 16px -12px rgb(23 32 47 / 0.35);
+  background: var(--paper-sunk);
+  border: 1px solid rgb(var(--ink-rgb) / 0.07);
+  box-shadow: 0 6px 16px -12px rgb(var(--shade-rgb) / 0.35);
 }
 
 /* An open keyboard would cover the text being edited, so it scrolls with the card instead. */
@@ -792,7 +792,7 @@
 }
 
 .tt__btn:hover:not(:disabled) {
-  background: rgb(23 32 47 / 0.07);
+  background: rgb(var(--ink-rgb) / 0.07);
 }
 
 .tt__btn:active:not(:disabled) {
@@ -860,8 +860,8 @@
   gap: var(--s-2);
   padding: var(--s-2);
   border-radius: 10px;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgb(23 32 47 / 0.06);
+  background: var(--paper-raised);
+  box-shadow: inset 0 0 0 1px rgb(var(--shade-rgb) / 0.06);
 }
 
 .tt__keys {
@@ -877,10 +877,10 @@
   gap: 1px;
   height: 2.85rem;
   padding: 3px 2px;
-  border: 1px solid rgb(23 32 47 / 0.1);
+  border: 1px solid rgb(var(--ink-rgb) / 0.1);
   border-bottom-width: 2px;
   border-radius: 9px;
-  background: linear-gradient(180deg, #fff, #f6f8fb);
+  background: linear-gradient(180deg, var(--paper-raised), #f6f8fb);
   color: var(--ink);
   cursor: pointer;
   transition:
@@ -890,8 +890,8 @@
 }
 
 .tt__key:hover {
-  border-color: rgb(31 78 140 / 0.4);
-  background: #fff;
+  border-color: rgb(var(--prussian-rgb) / 0.4);
+  background: var(--paper-raised);
   transform: translateY(-1px);
 }
 
@@ -1003,4 +1003,29 @@
   .tt__btn {
     flex: none;
   }
+}
+
+/* Unsaved work kept on this device, offered back when the editor reopens. */
+.qe-restore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  margin-top: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--amber-wash);
+  border-left: 3px solid var(--amber);
+  border-radius: var(--r-control);
+  background: var(--paper-raised);
+  font-size: var(--t-sm);
+}
+
+.qe-restore p {
+  flex: 1 1 20rem;
+}
+
+.qe-restore__actions {
+  display: flex;
+  gap: var(--s-2);
 }

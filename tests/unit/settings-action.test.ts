@@ -10,7 +10,7 @@ vi.mock('@/lib/server/session', () => {
     AuthError,
     requireAdmin: async () => {
       if (state.role !== 'admin') throw new AuthError(state.role === 'student' ? 'forbidden' : 'signed-out')
-      return { uid: 'a', email: 'tutor@example.com', emailVerified: true, isAdmin: true }
+      return { uid: 'a', email: 'tutor@example.com', emailVerified: true, isAdmin: true, isMainAdmin: true }
     },
   }
 })

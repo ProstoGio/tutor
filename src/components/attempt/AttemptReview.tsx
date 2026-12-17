@@ -25,7 +25,15 @@ const STATUS: Record<QuestionStatus, { label: string; Icon: typeof Check }> = {
 
 /** A finished attempt: the score, then every question with the student's answer and the correct one.
  *  Opened right after submitting, it starts with the results window. */
-export function AttemptReview({ review, justFinished }: { review: Review; justFinished: boolean }) {
+export function AttemptReview({
+  review,
+  justFinished,
+  back = { href: '/app/quizzes', label: 'All quizzes' },
+}: {
+  review: Review
+  justFinished: boolean
+  back?: { href: string; label: string }
+}) {
   const router = useRouter()
   const [showResults, setShowResults] = useState(justFinished)
   const { quiz } = review
@@ -39,8 +47,8 @@ export function AttemptReview({ review, justFinished }: { review: Review; justFi
   return (
     <main id="main" className="app-main">
       <div className="container qr">
-        <ButtonLink href="/app/quizzes" variant="ghost" size="sm" icon={<ArrowLeft size={16} aria-hidden="true" />} className="qr__back">
-          All quizzes
+        <ButtonLink href={back.href} variant="ghost" size="sm" icon={<ArrowLeft size={16} aria-hidden="true" />} className="qr__back">
+          {back.label}
         </ButtonLink>
 
         <header className="qr__head">

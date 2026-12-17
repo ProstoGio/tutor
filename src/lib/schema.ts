@@ -2,6 +2,7 @@
    with the same schemas and never trusts anything else the browser sends. */
 
 import { z } from 'zod'
+import type { Slot } from './schedule'
 import { GRADES, isSchoolYearId, isValidMonthDay, type Grade, type StudentStatus } from './school-year'
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string; field?: string }
@@ -63,6 +64,8 @@ export interface StudentProfile {
   joinedYearId: string
   currentYearId: string
   createdAt: string
+  /** Weekly lessons with the tutor; the student sees these too. */
+  schedule: Slot[]
 }
 
 /* ---------- topics ---------- */
@@ -222,17 +225,4 @@ export const calendarSettingsSchema = z
 
 export const schoolYearIdSchema = z.string().refine(isSchoolYearId, 'Invalid school year')
 
-/* ---------- admin: private student info ---------- */
-
-export const scheduleSlotSchema = z.object({
-  weekday: z.number().int().min(0).max(6),
-  start: z.string().regex(/^\d{2}:\d{2}$/),
-  end: z.string().regex(/^\d{2}:\d{2}$/),
-})
-
-export const privateInfoSchema = z.object({
-  notes: trimmed(5000).default(''),
-  startedWithTutorOn: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]).default(''),
-  schedule: z.array(scheduleSlotSchema).max(14).default([]),
-})
-export type PrivateInfo = z.output<typeof privateInfoSchema>
+/* Private student info (tutor only) lives in src/lib/server/student-admin.ts. */

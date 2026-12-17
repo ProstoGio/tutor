@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import { Providers } from '@/components/Providers'
+import { getPrefs } from '@/lib/server/prefs'
 import { georgian, plex, stix } from './fonts'
 import './globals.css'
 import '@/components/ui/ui.css'
@@ -16,19 +17,35 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#f5f7fa',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f5f7fa' },
+    { media: '(prefers-color-scheme: dark)', color: '#0e131b' },
+  ],
   width: 'device-width',
   initialScale: 1,
 }
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+/* Before first paint: with no saved theme, follow the device's setting. Tiny and synchronous on
+   purpose, so a dark-mode visitor never sees a white flash. */
+const themeScript = `(function(){try{var d=document.documentElement;if(!d.dataset.theme){d.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}}catch(e){}})()`
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const { lang, theme } = await getPrefs()
   return (
-    <html lang="en" className={`${plex.variable} ${stix.variable} ${georgian.variable}`}>
+    <html
+      lang={lang}
+      data-theme={theme ?? undefined}
+      className={`${plex.variable} ${stix.variable} ${georgian.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body>
         <a href="#main" className="skip-link">
-          Skip to content
+          {lang === "ka" ? "მთავარ შინაარსზე გადასვლა" : "Skip to content"}
         </a>
-        <Providers>{children}</Providers>
+        <Providers lang={lang}>{children}</Providers>
       </body>
     </html>
   )

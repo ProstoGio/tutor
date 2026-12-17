@@ -63,7 +63,7 @@
   padding: var(--s-3);
   border: 1px solid var(--rule-strong);
   border-radius: var(--r-control);
-  background: #fff;
+  background: var(--paper-raised);
   font-size: var(--t-sm);
   line-height: 1.55;
   transition:
@@ -183,9 +183,9 @@
   width: min(22rem, 100%);
   padding: var(--s-3);
   border-radius: var(--r-panel);
-  background: #fff;
-  border: 1px solid rgb(23 32 47 / 0.1);
-  box-shadow: var(--shadow-float, 0 18px 40px -18px rgb(23 32 47 / 0.45));
+  background: var(--paper-raised);
+  border: 1px solid rgb(var(--ink-rgb) / 0.1);
+  box-shadow: var(--shadow-float, 0 18px 40px -18px rgb(var(--shade-rgb) / 0.45));
   font-family: var(--font-ui);
   font-size: var(--t-sm);
   font-style: normal;
@@ -262,7 +262,7 @@
   padding: 0 var(--s-3);
   border: 0;
   border-radius: 999px;
-  background: var(--prussian);
+  background: var(--primary);
   color: #fff;
   font: inherit;
   font-size: var(--t-xs);

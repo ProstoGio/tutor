@@ -60,6 +60,7 @@ export interface AdminQuizRow {
   status: QuizAdminStatus
   grade: number | null
   topicId: string
+  subtopicIds: string[]
   questionCount: number
   durationMin: number
   version: number
@@ -82,6 +83,7 @@ export async function listAdminQuizzes(): Promise<AdminQuizRow[]> {
         status: (['draft', 'published', 'archived'].includes(d.status) ? d.status : 'draft') as QuizAdminStatus,
         grade: published ? (d.grade ?? null) : (d.draft?.grade ?? null),
         topicId: String((published ? d.topicId : d.draft?.topicId) ?? ''),
+        subtopicIds: ((published ? d.subtopicIds : d.draft?.subtopicIds) ?? []).filter((x: unknown): x is string => typeof x === 'string'),
         questionCount: Number((published ? d.questionCount : d.draft?.questionCount) ?? 0),
         durationMin: Number((published ? d.durationMin : d.draft?.durationMin) ?? 0),
         version: Number(d.currentVersion ?? 0),

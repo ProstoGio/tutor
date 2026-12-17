@@ -3,12 +3,14 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, Cake, Mail, Phone } from 'lucide-react'
 import { AttemptList } from '@/components/admin/AttemptList'
+import { RemoveStudent, ScheduleEditor, TutorNotesForm } from '@/components/admin/StudentTools'
 import { ProfileView } from '@/components/profile/ProfileView'
 import { formatDayShort } from '@/lib/activity'
 import { currentSchoolYear, pickYear, profileYears, tbilisiDay } from '@/lib/school-year'
 import { listStudentAttempts } from '@/lib/server/admin-attempts'
 import { readCalendarSettings, readProfileYear } from '@/lib/server/profile'
 import { adminPage } from '@/lib/server/session'
+import { readTutorNotes } from '@/lib/server/student-admin'
 import { readContact, readStudentProfile } from '@/lib/server/students'
 import '@/components/profile/profile.css'
 
@@ -33,11 +35,12 @@ export default async function AdminStudentPage({
   const current = currentSchoolYear(now)
   const years = profileYears(profile.joinedYearId, current)
   const yearId = pickYear(years, (await searchParams).year, current)
-  const [settings, year, contact, attempts] = await Promise.all([
+  const [settings, year, contact, attempts, notes] = await Promise.all([
     readCalendarSettings(),
     readProfileYear(uid, yearId),
     readContact(uid),
     listStudentAttempts(uid),
+    readTutorNotes(uid),
   ])
 
   return (
@@ -75,6 +78,15 @@ export default async function AdminStudentPage({
           </section>
         }
       />
+      <div className="container tools">
+        <ScheduleEditor uid={uid} initial={profile.schedule} name={profile.name} />
+        <TutorNotesForm
+          uid={uid}
+          initial={{ firstLessonOn: notes.firstLessonOn, yearStarts: notes.yearStarts, notes: notes.notes }}
+          years={years}
+          settings={settings}
+        />
+      </div>
       <div className="container">
         <section className="admin-card att-section" aria-labelledby="attempts-title">
           <h2 className="admin-card__title" id="attempts-title">
@@ -87,6 +99,7 @@ export default async function AdminStudentPage({
             <p className="admin-empty">No quizzes taken yet.</p>
           )}
         </section>
+        <RemoveStudent uid={uid} name={`${profile.name} ${profile.surname}`} />
       </div>
     </main>
   )

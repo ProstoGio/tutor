@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { adminAuth, firebaseConfigured } from '@/lib/server/firebase'
 import { FRESH_SIGN_IN_SECONDS, json, logError, sameOrigin, setSessionCookie } from '@/lib/server/http'
-import { adminEmail } from '@/lib/server/session'
+import { adminEmail, isAdminUser } from '@/lib/server/session'
 import { createStudentRecords } from '@/lib/server/students'
 import { profileFieldsSchema } from '@/lib/schema'
 
@@ -44,6 +44,8 @@ export async function POST(req: Request) {
 
   // The admin address can never become a student account.
   if (email.toLowerCase() === adminEmail()) return json({ error: 'reserved' }, 403)
+  // Nor can an account the tutor made an admin.
+  if (await isAdminUser(uid, email, false)) return json({ error: 'reserved' }, 403)
 
   try {
     await createStudentRecords(uid, email, profile)

@@ -32,14 +32,21 @@ export function fakeFirestore(initial: Record<string, Data> = {}) {
     }
   }
 
-  function collectionRef(path: string): any {
-    const children = () => [...store.keys()].filter((k) => k.startsWith(`${path}/`) && !k.slice(path.length + 1).includes('/'))
+  type Filter = (d: Data) => boolean
+  function collectionRef(path: string, filters: Filter[] = []): any {
+    const children = () =>
+      [...store.keys()].filter((k) => k.startsWith(`${path}/`) && !k.slice(path.length + 1).includes('/') && filters.every((f) => f(store.get(k)!)))
     return {
       doc: (id?: string) => docRef(`${path}/${id ?? `auto${++auto}`}`),
-      get: async () => ({ docs: children().map(snap) }),
+      get: async () => ({ docs: children().map(snap), size: children().length }),
       listDocuments: async () => children().map(docRef),
-      where: () => collectionRef(path),
-      limit: () => collectionRef(path),
+      // Supports the operators the app uses; anything else matches everything.
+      where: (field: string, op: string, value: unknown) =>
+        collectionRef(path, [
+          ...filters,
+          (d: Data) => (op === '==' ? d[field] === value : op === '>' ? (d[field] as number) > (value as number) : true),
+        ]),
+      limit: () => collectionRef(path, filters),
     }
   }
 
@@ -50,6 +57,20 @@ export function fakeFirestore(initial: Record<string, Data> = {}) {
     doc: docRef,
     collection: collectionRef,
     getAll: async (...refs: any[]) => refs.map((r) => snap(r.path)),
+    batch: () => {
+      const writes: (() => void)[] = []
+      return {
+        set: (ref: any, data: Data) => writes.push(() => store.set(ref.path, data)),
+        create: (ref: any, data: Data) => writes.push(() => store.set(ref.path, data)),
+        update: (ref: any, data: Data) => writes.push(() => store.set(ref.path, merge(store.get(ref.path), data))),
+        delete: (ref: any) => writes.push(() => store.delete(ref.path)),
+        commit: async () => writes.forEach((w) => w()),
+      }
+    },
+    bulkWriter: () => ({ delete: async (ref: any) => store.delete(ref.path), close: async () => {} }),
+    recursiveDelete: async (ref: any) => {
+      for (const k of [...store.keys()]) if (k === ref.path || k.startsWith(`${ref.path}/`)) store.delete(k)
+    },
     runTransaction: async <T>(fn: (tx: any) => Promise<T>): Promise<T> => {
       const writes: (() => void)[] = []
       const tx = {

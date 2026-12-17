@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { ProfileView } from '@/components/profile/ProfileView'
+import { ScheduleCard } from '@/components/profile/ScheduleCard'
 import { Alert } from '@/components/ui/State'
 import { currentSchoolYear, pickYear, profileYears, tbilisiDay } from '@/lib/school-year'
 import { readCalendarSettings, readProfileYear } from '@/lib/server/profile'
@@ -35,6 +36,7 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
         settings={settings}
         today={tbilisiDay(now)}
         activity={year.activity}
+        aside={<ScheduleCard slots={profile.schedule} />}
       />
     </main>
   )

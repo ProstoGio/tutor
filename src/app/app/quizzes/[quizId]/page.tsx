@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { AttemptReview } from '@/components/attempt/AttemptReview'
 import { QuizAttempt } from '@/components/attempt/QuizAttempt'
 import { QuizStart } from '@/components/attempt/QuizStart'
-import { readQuizPage } from '@/lib/server/attempts'
+import { readOwnAttempt, readQuizPage } from '@/lib/server/attempts'
 import { studentPage } from '@/lib/server/session'
 
 export const metadata: Metadata = { title: 'Quiz' }
@@ -20,6 +20,14 @@ export default async function QuizPage({
 }) {
   const { session, profile } = await studentPage()
   const [{ quizId }, sp] = await Promise.all([params, searchParams])
+
+  // A specific past attempt, opened from the profile's activity list.
+  if (typeof sp.attempt === 'string') {
+    const review = await readOwnAttempt(session.uid, quizId, sp.attempt)
+    if (!review) notFound()
+    return <AttemptReview key={review.attemptId} review={review} justFinished={false} back={{ href: '/app', label: 'Profile' }} />
+  }
+
   const state = await readQuizPage(session.uid, profile.grade, quizId)
 
   switch (state.kind) {

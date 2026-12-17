@@ -1,6 +1,7 @@
 'use client'
 import { AnimatePresence, motion } from 'motion/react'
-import { CalendarDays, Clock, X } from 'lucide-react'
+import { CalendarDays, ChevronRight, Clock, X } from 'lucide-react'
+import Link from 'next/link'
 import { useState } from 'react'
 import { formatDayLong, formatDuration, plural, type ActivityItem } from '@/lib/activity'
 import type { DayKey } from '@/lib/school-year'
@@ -13,18 +14,21 @@ function StatusBadge({ item }: { item: ActivityItem }) {
   return <span className="badge badge--green">Completed</span>
 }
 
-function Row({ item }: { item: ActivityItem }) {
+function Row({ item, viewer }: { item: ActivityItem; viewer: 'self' | 'admin' }) {
   const pct = item.scorePct
+  const href =
+    viewer === 'admin' ? `/admin/attempts/${item.attemptId}?from=student` : `/app/quizzes/${item.quizId}?attempt=${encodeURIComponent(item.attemptId)}`
   return (
     <motion.li
       layout="position"
-      className="act__row"
+      className="act__item"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, transition: { duration: 0.12 } }}
       transition={{ type: 'spring', stiffness: 380, damping: 32 }}
     >
-      <span className="act__number num" aria-label={`Quiz ${item.quizNumber}`}>
+      <Link href={href} className="act__row" aria-label={`Quiz N${item.quizNumber}, ${item.topicName}: open ${viewer === 'admin' ? 'answers' : 'your answers'}`}>
+      <span className="act__number num" aria-hidden="true">
         N{item.quizNumber}
       </span>
       <div className="act__what">
@@ -44,6 +48,7 @@ function Row({ item }: { item: ActivityItem }) {
         <p className="act__pct num">{pct === null ? '—' : `${Math.round(pct)}%`}</p>
         <p className="act__counts">
           <span className="act__ok">{item.correct} correct</span>
+          {item.partial > 0 && <> · {item.partial} partly</>}
           {' · '}
           <span className="act__bad">{item.incorrect} incorrect</span>
           {item.pending > 0 && <> · {item.pending} to review</>}
@@ -52,6 +57,8 @@ function Row({ item }: { item: ActivityItem }) {
           <span style={{ transform: `scaleX(${(pct ?? 0) / 100})` }} />
         </span>
       </div>
+      <ChevronRight className="act__go" size={18} aria-hidden="true" />
+      </Link>
     </motion.li>
   )
 }
@@ -105,7 +112,7 @@ export function ActivityList({
         <ul className="act__list">
           <AnimatePresence mode="popLayout" initial={false}>
             {visible.map((item) => (
-              <Row key={item.attemptId} item={item} />
+              <Row key={item.attemptId} item={item} viewer={viewer} />
             ))}
           </AnimatePresence>
         </ul>

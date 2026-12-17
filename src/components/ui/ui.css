@@ -24,11 +24,11 @@
    Apple-style glass: pill shape, translucent fill over a blurred backdrop, a hairline highlight on the
    top edge, a springy lift on hover and a soft press. Only transform/opacity/colour/shadow animate. */
 .btn {
-  --btn-bg: rgb(255 255 255 / 0.62);
+  --btn-bg: rgb(var(--glass-rgb) / 0.62);
   --btn-fg: var(--ink);
-  --btn-border: rgb(23 32 47 / 0.1);
-  --btn-shadow: 0 1px 2px rgb(23 32 47 / 0.06), 0 6px 16px -10px rgb(23 32 47 / 0.25);
-  --btn-highlight: rgb(255 255 255 / 0.9);
+  --btn-border: rgb(var(--ink-rgb) / 0.1);
+  --btn-shadow: 0 1px 2px rgb(var(--shade-rgb) / 0.06), 0 6px 16px -10px rgb(var(--shade-rgb) / 0.25);
+  --btn-highlight: rgb(var(--hi-rgb) / 0.9);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -65,8 +65,8 @@
 
 @media (hover: hover) {
   .btn:hover:not(:disabled) {
-    --btn-bg: rgb(255 255 255 / 0.85);
-    --btn-shadow: 0 2px 4px rgb(23 32 47 / 0.06), 0 12px 28px -12px rgb(23 32 47 / 0.35);
+    --btn-bg: rgb(var(--glass-rgb) / 0.85);
+    --btn-shadow: 0 2px 4px rgb(var(--shade-rgb) / 0.06), 0 12px 28px -12px rgb(var(--shade-rgb) / 0.35);
     color: var(--btn-fg);
     transform: translateY(-1.5px);
   }
@@ -87,18 +87,18 @@
   --btn-fg: #fff;
   --btn-border: rgb(14 40 77 / 0.6);
   --btn-highlight: rgb(255 255 255 / 0.28);
-  --btn-shadow: 0 1px 2px rgb(14 40 77 / 0.2), 0 8px 20px -10px rgb(31 78 140 / 0.7);
+  --btn-shadow: 0 1px 2px rgb(14 40 77 / 0.2), 0 8px 20px -10px rgb(var(--prussian-rgb) / 0.7);
   background:
     linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 55%),
-    var(--prussian);
+    var(--primary);
 }
 
 @media (hover: hover) {
   .btn--primary:hover:not(:disabled) {
-    --btn-shadow: 0 2px 4px rgb(14 40 77 / 0.2), 0 14px 30px -12px rgb(31 78 140 / 0.85);
+    --btn-shadow: 0 2px 4px rgb(14 40 77 / 0.2), 0 14px 30px -12px rgb(var(--prussian-rgb) / 0.85);
     background:
       linear-gradient(180deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0) 55%),
-      #2558a0;
+      var(--primary-hover);
     color: #fff;
   }
 }
@@ -109,7 +109,7 @@
   --btn-highlight: rgb(255 255 255 / 0.25);
   background:
     linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 55%),
-    var(--signal);
+    var(--danger);
 }
 
 @media (hover: hover) {
@@ -132,7 +132,7 @@
 
 @media (hover: hover) {
   .btn--ghost:hover:not(:disabled) {
-    --btn-bg: rgb(23 32 47 / 0.05);
+    --btn-bg: rgb(var(--ink-rgb) / 0.05);
     --btn-shadow: none;
     transform: none;
   }
@@ -337,27 +337,27 @@
 }
 
 .alert--error {
-  border-color: #f2c4bf;
+  border-color: var(--alert-error-border);
   background: var(--signal-wash);
-  color: #7a1a12;
+  color: var(--alert-error-text);
 }
 
 .alert--success {
-  border-color: #b9dfc4;
+  border-color: var(--alert-success-border);
   background: var(--correct-wash);
-  color: #174d30;
+  color: var(--alert-success-text);
 }
 
 .alert--info {
-  border-color: #c9d7ec;
+  border-color: var(--alert-info-border);
   background: var(--prussian-wash);
-  color: #163a69;
+  color: var(--alert-info-text);
 }
 
 .alert--warning {
-  border-color: #efd5a8;
+  border-color: var(--alert-warning-border);
   background: var(--amber-wash);
-  color: #6e4200;
+  color: var(--alert-warning-text);
 }
 
 /* ---------- Panels & badges ---------- */
@@ -434,7 +434,7 @@
   position: relative;
   overflow: hidden;
   border-radius: var(--r-control);
-  background: rgb(23 32 47 / 0.06);
+  background: rgb(var(--ink-rgb) / 0.06);
 }
 
 /* A soft highlight sweeps across; transform-only, so it stays smooth on slow devices. */
@@ -443,7 +443,7 @@
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.65), transparent);
+  background: linear-gradient(90deg, transparent, rgb(var(--glass-rgb) / 0.65), transparent);
   animation: shimmer 1.5s var(--ease-out) infinite;
 }
 
@@ -497,7 +497,7 @@
 }
 
 .dialog::backdrop {
-  background: rgb(23 32 47 / 0.45);
+  background: rgb(var(--shade-rgb) / 0.45);
 }
 
 .dialog[open] {
@@ -564,7 +564,7 @@
   gap: var(--s-3);
   padding: var(--s-3) var(--s-4);
   border-radius: var(--r-control);
-  background: var(--ink);
+  background: var(--ink-solid);
   color: #fff;
   font-size: var(--t-sm);
   box-shadow: var(--shadow-float);
@@ -572,7 +572,7 @@
 }
 
 .toast--error {
-  background: #7a1a12;
+  background: var(--toast-error);
 }
 
 .toast button {
@@ -622,7 +622,7 @@
 }
 
 .table tbody tr:hover td {
-  background: #fafbfc;
+  background: var(--paper-sunk);
 }
 
 /* ---------- Page header ---------- */
@@ -676,11 +676,11 @@
   position: relative;
   height: 100%;
   border-radius: calc(var(--r-panel) + 4px);
-  background: rgb(255 255 255 / 0.7);
-  border: 1px solid rgb(23 32 47 / 0.08);
+  background: rgb(var(--glass-rgb) / 0.7);
+  border: 1px solid rgb(var(--ink-rgb) / 0.08);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 1px 2px rgb(23 32 47 / 0.04);
+    inset 0 1px 0 rgb(var(--hi-rgb) / 0.9),
+    0 1px 2px rgb(var(--shade-rgb) / 0.04);
   -webkit-backdrop-filter: blur(14px) saturate(160%);
   backdrop-filter: blur(14px) saturate(160%);
   overflow: hidden;
@@ -698,17 +698,17 @@
   inset: 0;
   z-index: -1;
   opacity: 0;
-  background: radial-gradient(22rem circle at var(--mx) var(--my), rgb(31 78 140 / 0.1), transparent 45%);
+  background: radial-gradient(22rem circle at var(--mx) var(--my), rgb(var(--prussian-rgb) / 0.1), transparent 45%);
   transition: opacity 300ms var(--ease-out);
 }
 
 @media (hover: hover) {
   .glow-card:hover {
     transform: translateY(-4px);
-    border-color: rgb(31 78 140 / 0.22);
+    border-color: rgb(var(--prussian-rgb) / 0.22);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.9),
-      0 22px 40px -24px rgb(23 32 47 / 0.35);
+      inset 0 1px 0 rgb(var(--hi-rgb) / 0.9),
+      0 22px 40px -24px rgb(var(--shade-rgb) / 0.35);
   }
 
   .glow-card:hover::before {
@@ -744,5 +744,105 @@
 @media (max-width: 860px) {
   .skel-quizzes {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- language and theme switches ---------- */
+
+.prefs {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.prefs__lang {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid rgb(var(--ink-rgb) / 0.08);
+  border-radius: 999px;
+  background: rgb(var(--ink-rgb) / 0.04);
+}
+
+.prefs__lang[data-pending] {
+  opacity: 0.7;
+}
+
+.prefs__lang-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 2.5rem;
+  height: 2rem;
+  padding: 0 var(--s-2);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--graphite);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.prefs__lang-option[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+.prefs__lang-option:focus-visible,
+.prefs__theme:focus-visible {
+  outline: 2px solid var(--prussian);
+  outline-offset: 2px;
+}
+
+.prefs__lang-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(var(--glass-rgb) / 0.95);
+  box-shadow:
+    inset 0 1px 0 rgb(var(--hi-rgb) / 0.8),
+    0 2px 8px -4px rgb(var(--shade-rgb) / 0.35);
+}
+
+.prefs__lang-label {
+  position: relative;
+}
+
+.prefs__theme {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  overflow: hidden;
+  border: 1px solid rgb(var(--ink-rgb) / 0.08);
+  border-radius: 999px;
+  background: rgb(var(--ink-rgb) / 0.04);
+  color: var(--graphite);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.prefs__theme:hover {
+  background: rgb(var(--ink-rgb) / 0.08);
+  color: var(--ink);
+}
+
+.prefs__theme-icon {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+}
+
+@media (max-width: 640px) {
+  .prefs {
+    gap: var(--s-1);
+  }
+
+  .prefs__lang-option {
+    min-width: 2.25rem;
   }
 }

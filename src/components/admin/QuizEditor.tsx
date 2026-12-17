@@ -9,12 +9,48 @@ import { emptyQuestion, isBlank, newId, type EditorQuestion, type EditorQuiz, ty
 import { GRADES, type Grade } from '@/lib/school-year'
 import type { QuizAdminStatus, Taxonomy } from '@/lib/server/admin-quizzes'
 import { Button } from '../ui/Button'
-import { ConfirmDialog } from '../ui/Dialog'
+import { ConfirmDialog, Dialog } from '../ui/Dialog'
 import { useToast } from '../ui/Toast'
 import { formulaErrors } from '../rich/RichText'
 import { QuestionCard } from './QuestionCard'
 
 const pill = { type: 'spring', stiffness: 420, damping: 34 } as const
+
+/* Unsaved work kept on this device, so closing or reloading the tab loses nothing. */
+interface Backup {
+  quiz: EditorQuiz
+  at: number
+}
+const BACKUP_DAYS = 14
+const backupTime = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+
+function readBackup(key: string): Backup | null {
+  try {
+    const b = JSON.parse(localStorage.getItem(key) ?? 'null') as Backup | null
+    if (!b || typeof b.at !== 'number' || !Array.isArray(b.quiz?.questions)) return null
+    if (Date.now() - b.at > BACKUP_DAYS * 864e5) {
+      localStorage.removeItem(key)
+      return null
+    }
+    return b
+  } catch {
+    return null
+  }
+}
+function writeBackup(key: string, quiz: EditorQuiz) {
+  try {
+    localStorage.setItem(key, JSON.stringify({ quiz, at: Date.now() } satisfies Backup))
+  } catch {
+    /* storage full or blocked: nothing to do */
+  }
+}
+function clearBackup(key: string) {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    /* ignore */
+  }
+}
 
 export interface EditorMeta {
   id: string | null
@@ -45,6 +81,10 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
   const [fieldError, setFieldError] = useState<{ field?: string; message: string } | null>(null)
   const [busy, setBusy] = useState<null | 'save' | 'publish' | 'archive' | 'delete'>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  /** Where the tutor tried to go with unsaved changes; the leave dialog is open while set. */
+  const [leaveTo, setLeaveTo] = useState<string | null>(null)
+  const [backup, setBackup] = useState<Backup | null>(null)
+  const backupKey = `tutor:quiz-backup:${initialMeta.id ?? 'new'}`
   const [, startTransition] = useTransition()
 
   const topics = useMemo(() => taxonomy.topics.filter((t) => !t.archived && quiz.grade !== null && t.grades.includes(quiz.grade)), [taxonomy, quiz.grade])
@@ -78,7 +118,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
         if (broken.length) {
           setIssues(broken)
           toast('Some formulas can’t be read. They’re marked in red.', 'error')
-          return
+          return false
         }
       }
       setBusy(publish ? 'publish' : 'save')
@@ -90,7 +130,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
         if (res.issues?.length) setIssues(res.issues)
         setFieldError({ field: res.field, message: res.error })
         toast(res.error, 'error')
-        return
+        return false
       }
       const r = res.data
       setMeta((m) => ({ ...m, id: r.id, number: r.number, status: r.status, version: r.version, unpublishedChanges: !publish && r.status !== 'draft' }))
@@ -98,12 +138,14 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
       setDirty(false)
       if (meta.id === null) window.history.replaceState(null, '', `/admin/quizzes/${r.id}`)
       toast(publish ? `Quiz N${r.number} is published. Grade ${quiz.grade} students can see it now.` : `Draft of quiz N${r.number} saved.`)
+      clearBackup(backupKey)
       startTransition(() => router.refresh())
+      return true
     },
-    [quiz, meta.id, toast, router],
+    [quiz, meta.id, toast, router, backupKey],
   )
 
-  // Ctrl/Cmd+S saves the draft; leaving with unsaved changes asks first.
+  // Ctrl/Cmd+S saves the draft.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -111,16 +153,56 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
         if (!busy) void save(false)
       }
     }
-    const onLeave = (e: BeforeUnloadEvent) => {
-      if (dirty) e.preventDefault()
-    }
     window.addEventListener('keydown', onKey)
-    window.addEventListener('beforeunload', onLeave)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('beforeunload', onLeave)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [busy, save])
+
+  // Leaving through any link on the page (back arrow, navbar…) with unsaved changes opens our own
+  // dialog instead of the browser's. Closing or reloading the tab can only show the browser's
+  // prompt, so instead the unsaved work is kept on this device and offered back on return.
+  useEffect(() => {
+    if (!dirty) return
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!a || a.target === '_blank' || a.hasAttribute('download')) return
+      const url = new URL(a.href, location.href)
+      if (url.origin !== location.origin) return
+      if (url.pathname === location.pathname && url.search === location.search) return // same page, e.g. #question links
+      e.preventDefault()
+      e.stopPropagation()
+      setLeaveTo(url.pathname + url.search + url.hash)
     }
-  }, [dirty, busy, save])
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [dirty])
+
+  useEffect(() => {
+    if (!dirty) return
+    const t = setTimeout(() => writeBackup(backupKey, quiz), 600)
+    return () => clearTimeout(t)
+  }, [dirty, quiz, backupKey])
+
+  // Offer back work that was left unsaved on this device (tab closed, reloaded, crashed).
+  useEffect(() => {
+    const b = readBackup(backupKey)
+    // Reading localStorage can only happen after mount; one extra render is fine here.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (b) setBackup(b)
+  }, [backupKey])
+
+  function leave(to: string) {
+    setLeaveTo(null)
+    setDirty(false)
+    router.push(to)
+  }
+
+  async function saveAndLeave() {
+    if (!leaveTo) return
+    const to = leaveTo
+    if (await save(false)) leave(to)
+    else setLeaveTo(null)
+  }
 
   async function archive(archived: boolean) {
     if (!meta.id) return
@@ -157,9 +239,6 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
             href="/admin/quizzes"
             className="qe__back"
             aria-label="Back to quizzes"
-            onClick={(e) => {
-              if (dirty && !window.confirm('Leave without saving? Your unsaved changes will be lost.')) e.preventDefault()
-            }}
           >
             <ArrowLeft size={18} aria-hidden="true" />
           </Link>
@@ -188,6 +267,38 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
           </div>
         </div>
       </div>
+
+      {backup && (
+        <div className="container">
+          <div className="qe-restore" role="status">
+            <p>
+              You left this quiz with unsaved changes on {backupTime.format(new Date(backup.at))}. They were kept on this device.
+            </p>
+            <div className="qe-restore__actions">
+              <Button
+                size="sm"
+                onClick={() => {
+                  clearBackup(backupKey)
+                  setBackup(null)
+                }}
+              >
+                Discard them
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  setQuiz({ ...backup.quiz, questions: withGhost(backup.quiz.questions) })
+                  setDirty(true)
+                  setBackup(null)
+                }}
+              >
+                Restore changes
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="container qe__body">
         <aside className="qe__settings glow-card" aria-label="Quiz settings">
@@ -380,6 +491,35 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
           </AnimatePresence>
         </div>
       </div>
+
+      <Dialog
+        open={leaveTo !== null}
+        onClose={() => setLeaveTo(null)}
+        title="Leave without saving?"
+        locked={busy === 'save'}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setLeaveTo(null)} disabled={busy === 'save'}>
+              Stay
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busy === 'save'}
+              onClick={() => {
+                clearBackup(backupKey)
+                if (leaveTo) leave(leaveTo)
+              }}
+            >
+              Discard changes
+            </Button>
+            <Button variant="primary" onClick={saveAndLeave} loading={busy === 'save'} loadingText="Saving…">
+              Save draft and leave
+            </Button>
+          </>
+        }
+      >
+        <p>This quiz has changes that aren’t saved yet. Save them as a draft, or leave and lose them.</p>
+      </Dialog>
 
       <ConfirmDialog
         open={confirmDelete}

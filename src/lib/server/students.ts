@@ -3,6 +3,7 @@ import { cache } from 'react'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { db } from './firebase'
 import type { ProfileFields, StudentProfile } from '../schema'
+import { parseSchedule } from '../schedule'
 import { currentSchoolYear, isGrade, type Grade, type StudentStatus } from '../school-year'
 
 /* Student records. Layout (see docs/DATA_MODEL.md):
@@ -52,6 +53,7 @@ export function toStudentProfile(uid: string, d: FirebaseFirestore.DocumentData)
     joinedYearId: String(d.joinedYearId ?? d.currentYearId),
     currentYearId: String(d.currentYearId),
     createdAt: iso(d.createdAt),
+    schedule: parseSchedule(d.schedule),
   }
 }
 

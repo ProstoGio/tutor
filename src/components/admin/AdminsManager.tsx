@@ -1,0 +1,121 @@
+'use client'
+import { ShieldCheck, UserPlus, X } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { useState, type FormEvent } from 'react'
+import { grantAdminAction, revokeAdminAction } from '@/app/admin/students/actions'
+import type { AdminRow } from '@/lib/server/student-admin'
+import { Button } from '../ui/Button'
+import { ConfirmDialog } from '../ui/Dialog'
+import { useToast } from '../ui/Toast'
+
+/** Who can open the admin panel. Only the main admin (ADMIN_EMAIL) can add or remove admins. */
+export function AdminsManager({ admins, canManage, selfEmail }: { admins: AdminRow[]; canManage: boolean; selfEmail: string }) {
+  const toast = useToast()
+  const router = useRouter()
+  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<AdminRow | null>(null)
+  const [removing, setRemoving] = useState(false)
+
+  async function add(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    const res = await grantAdminAction(email)
+    setBusy(false)
+    if (!res.ok) return setError(res.error)
+    setEmail('')
+    toast(
+      res.data.created
+        ? `${res.data.email} is an admin. They set a password with “Forgot password” on the sign-in page.`
+        : `${res.data.email} is an admin. They get the admin panel next time they sign in.`,
+    )
+    router.refresh()
+  }
+
+  async function revoke() {
+    if (!confirm?.uid) return
+    setRemoving(true)
+    const res = await revokeAdminAction(confirm.uid)
+    setRemoving(false)
+    setConfirm(null)
+    if (!res.ok) return toast(res.error, 'error')
+    toast(`${confirm.email} is no longer an admin.`)
+    router.refresh()
+  }
+
+  return (
+    <section className="tools-card glow-card admins" aria-labelledby="admins-title">
+      <div className="tools-card__head">
+        <h2 className="tools-card__title" id="admins-title">
+          <ShieldCheck size={18} aria-hidden="true" /> Admins
+        </h2>
+        <p className="tools-card__lede">
+          Admins can do everything you can: edit quizzes, see every student and mark answers.
+          {canManage ? '' : ' Only the main admin can add or remove admins.'}
+        </p>
+      </div>
+
+      <ul className="admins__list">
+        {admins.map((a) => (
+          <li key={a.uid ?? 'main'} className="admins__row">
+            <span className="person__text">
+              <span className="person__name">{a.email}</span>
+              <span className="person__meta">{a.main ? 'Main admin' : `Added by ${a.grantedBy || 'an admin'}`}</span>
+            </span>
+            {a.email === selfEmail && <span className="badge">You</span>}
+            {canManage && !a.main && a.uid && (
+              <Button variant="ghost" size="sm" icon={<X size={15} aria-hidden="true" />} onClick={() => setConfirm(a)}>
+                Remove
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {canManage && (
+        <form className="admins__add" onSubmit={add} noValidate>
+          <label className="notes-field admins__email">
+            <span className="notes-field__label">Add an admin by email</span>
+            <input
+              className="input"
+              type="email"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="name@example.com"
+              value={email}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? 'admins-error' : 'admins-hint'}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            {error ? (
+              <span className="tools-card__error" id="admins-error" role="alert">
+                {error}
+              </span>
+            ) : (
+              <span className="notes-field__hint" id="admins-hint">
+                Use an email that isn’t a student account. Without an account yet, they set a password with “Forgot password”.
+              </span>
+            )}
+          </label>
+          <Button type="submit" variant="primary" icon={<UserPlus size={16} aria-hidden="true" />} loading={busy} loadingText="Adding…" disabled={!email.trim()}>
+            Add admin
+          </Button>
+        </form>
+      )}
+
+      <ConfirmDialog
+        open={confirm !== null}
+        title={`Remove ${confirm?.email ?? ''} as admin?`}
+        confirmLabel="Remove admin"
+        danger
+        busy={removing}
+        onConfirm={revoke}
+        onCancel={() => setConfirm(null)}
+      >
+        They lose access to the admin panel right away. You can add them again later.
+      </ConfirmDialog>
+    </section>
+  )
+}

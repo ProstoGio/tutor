@@ -15,6 +15,8 @@ export interface Session {
   email: string
   emailVerified: boolean
   isAdmin: boolean
+  /** The ADMIN_EMAIL account: only it can add or remove other admins. */
+  isMainAdmin: boolean
 }
 
 /** The one admin. Compared case-insensitively; set only in server environment variables. */
@@ -23,10 +25,16 @@ export function adminEmail(): string | null {
   return v || null
 }
 
-/** Admin = the verified owner of ADMIN_EMAIL. Nothing the browser sends can make someone admin. */
+/** The main admin = the verified owner of ADMIN_EMAIL. Nothing the browser sends can make someone admin. */
 export function isAdminIdentity(email: string | undefined, emailVerified: boolean | undefined): boolean {
   const admin = adminEmail()
   return Boolean(admin && email && emailVerified && email.toLowerCase() === admin)
+}
+
+/** The main admin, or an account the main admin added (admins/{uid}, written only by the server). */
+export async function isAdminUser(uid: string, email: string | undefined, emailVerified: boolean | undefined): Promise<boolean> {
+  if (isAdminIdentity(email, emailVerified)) return true
+  return (await db().doc(`admins/${uid}`).get()).exists
 }
 
 /** The signed-in user, or null. Verifies the cookie (including revocation) once per request
@@ -39,7 +47,9 @@ export const getSession = cache(async function getSession(): Promise<Session | n
     const decoded = await (await adminAuth()).verifySessionCookie(value, true)
     const email = decoded.email ?? ''
     const emailVerified = decoded.email_verified === true
-    return { uid: decoded.uid, email, emailVerified, isAdmin: isAdminIdentity(email, emailVerified) }
+    const isMainAdmin = isAdminIdentity(email, emailVerified)
+    const isAdmin = isMainAdmin || (await isAdminUser(decoded.uid, email, emailVerified))
+    return { uid: decoded.uid, email, emailVerified, isAdmin, isMainAdmin }
   } catch {
     return null
   }

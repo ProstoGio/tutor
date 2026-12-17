@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
 import { adminAuth, firebaseConfigured } from '@/lib/server/firebase'
 import { FRESH_SIGN_IN_SECONDS, json, logError, sameOrigin, setSessionCookie } from '@/lib/server/http'
-import { hasStudentProfile, isAdminIdentity, SESSION_COOKIE } from '@/lib/server/session'
+import { hasStudentProfile, isAdminIdentity, isAdminUser, SESSION_COOKIE } from '@/lib/server/session'
 
 /* POST: turns a fresh Firebase sign-in into an httpOnly session cookie and says where to go next.
    DELETE: signs out (clears the cookie; with ?everywhere=1 also revokes every device's session). */
@@ -17,13 +17,14 @@ export async function POST(req: Request) {
     const decoded = await (await adminAuth()).verifyIdToken(body.idToken, true)
     if (Date.now() / 1000 - decoded.auth_time > FRESH_SIGN_IN_SECONDS) return json({ error: 'stale' }, 401)
 
-    const admin = isAdminIdentity(decoded.email, decoded.email_verified)
+    const main = isAdminIdentity(decoded.email, decoded.email_verified)
     // The admin email must be verified before it gets admin rights; until then, no session at all,
     // so an unverified admin address can never be used as a student account either.
-    if (!admin && decoded.email?.toLowerCase() === process.env.ADMIN_EMAIL?.trim().toLowerCase()) {
+    if (!main && decoded.email?.toLowerCase() === process.env.ADMIN_EMAIL?.trim().toLowerCase()) {
       return json({ error: 'admin-unverified' }, 403)
     }
 
+    const admin = main || (await isAdminUser(decoded.uid, decoded.email, decoded.email_verified))
     await setSessionCookie(body.idToken)
     if (admin) return json({ ok: true, next: '/admin' })
     const profile = await hasStudentProfile(decoded.uid)

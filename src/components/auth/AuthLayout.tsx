@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Preferences } from '../app/Preferences'
 import { Logo } from '../brand'
 import './auth.css'
 
@@ -8,6 +9,7 @@ export function AuthLayout({ title, intro, children, aside }: { title: string; i
       <div className="auth__main">
         <div className="auth__top">
           <Logo />
+          <Preferences />
         </div>
         <main id="main" className="auth__card">
           <h1 className="auth__title">{title}</h1>

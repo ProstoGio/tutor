@@ -1,3 +1,4 @@
+import { Preferences } from '@/components/app/Preferences'
 import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -45,6 +46,7 @@ export default async function LandingPage() {
             <a href="#features">Features</a>
           </nav>
           <div className="site-header__cta">
+            <Preferences />
             <ButtonLink href="/login" variant="ghost">
               Sign in
             </ButtonLink>

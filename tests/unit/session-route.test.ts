@@ -29,7 +29,7 @@ vi.mock('@/lib/server/firebase', () => ({
     verifySessionCookie: async () => ({ sub: 'u1' }),
     revokeRefreshTokens: async (uid: string) => void fake.revoked.push(uid),
   }),
-  db: () => ({ doc: () => ({ get: async () => ({ exists: fake.profileExists }) }) }),
+  db: () => ({ doc: (path: string) => ({ get: async () => ({ exists: path.startsWith('users/') && fake.profileExists }) }) }),
 }))
 
 const { POST, DELETE } = await import('@/app/api/auth/session/route')

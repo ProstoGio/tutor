@@ -23,11 +23,11 @@
   place-items: center;
   padding: 5px;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.75);
-  border: 1px solid rgb(23 32 47 / 0.08);
+  background: rgb(var(--glass-rgb) / 0.75);
+  border: 1px solid rgb(var(--ink-rgb) / 0.08);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 10px 24px -14px rgb(23 32 47 / 0.4);
+    inset 0 1px 0 rgb(var(--hi-rgb) / 0.9),
+    0 10px 24px -14px rgb(var(--shade-rgb) / 0.4);
 }
 
 .who__name {
@@ -140,8 +140,8 @@
   overflow-x: auto;
   padding: 4px;
   border-radius: 999px;
-  background: rgb(23 32 47 / 0.05);
-  border: 1px solid rgb(23 32 47 / 0.06);
+  background: rgb(var(--ink-rgb) / 0.05);
+  border: 1px solid rgb(var(--ink-rgb) / 0.06);
   scrollbar-width: none;
 }
 
@@ -170,11 +170,11 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: #fff;
+  background: var(--paper-raised);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 1px 2px rgb(23 32 47 / 0.08),
-    0 6px 14px -8px rgb(23 32 47 / 0.35);
+    inset 0 1px 0 rgb(var(--hi-rgb) / 0.9),
+    0 1px 2px rgb(var(--shade-rgb) / 0.08),
+    0 6px 14px -8px rgb(var(--shade-rgb) / 0.35);
 }
 
 /* ---------- calendar ---------- */
@@ -261,8 +261,8 @@
   padding: 0;
   border: 0;
   border-radius: 3px;
-  background: rgb(23 32 47 / 0.055);
-  box-shadow: inset 0 0 0 1px rgb(23 32 47 / 0.04);
+  background: rgb(var(--ink-rgb) / 0.055);
+  box-shadow: inset 0 0 0 1px rgb(var(--shade-rgb) / 0.04);
   animation: cell-in 520ms var(--ease-spring) both;
   animation-delay: calc(var(--d, 0) * 9ms);
 }
@@ -275,13 +275,13 @@
 }
 
 .cal__cell[data-future] {
-  background: rgb(23 32 47 / 0.025);
+  background: rgb(var(--ink-rgb) / 0.025);
 }
 
 /* Summer break: grey with a diagonal hatch, so it reads as "off" without relying on colour. */
 .cal__cell[data-summer] {
   background:
-    repeating-linear-gradient(135deg, rgb(23 32 47 / 0.09) 0 1.5px, transparent 1.5px 4px),
+    repeating-linear-gradient(135deg, rgb(var(--ink-rgb) / 0.09) 0 1.5px, transparent 1.5px 4px),
     var(--summer);
   box-shadow: none;
 }
@@ -316,7 +316,7 @@
     transform: scale(1.35);
     position: relative;
     z-index: 1;
-    box-shadow: 0 3px 8px -2px rgb(23 32 47 / 0.45);
+    box-shadow: 0 3px 8px -2px rgb(var(--shade-rgb) / 0.45);
   }
 }
 
@@ -369,7 +369,7 @@
   transform: translate(-50%, calc(-100% - 8px));
   padding: var(--s-1) var(--s-3);
   border-radius: var(--r-control);
-  background: rgb(23 32 47 / 0.92);
+  background: rgb(var(--shade-rgb) / 0.92);
   color: #fff;
   font-size: var(--t-xs);
   white-space: nowrap;
@@ -436,7 +436,9 @@
 
 .act__row {
   display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr) 11rem;
+  grid-template-columns: 4rem minmax(0, 1fr) 11rem 1.25rem;
+  color: inherit;
+  text-decoration: none;
   align-items: center;
   gap: var(--s-4);
   padding: var(--s-4) var(--s-3);
@@ -446,12 +448,28 @@
   transition: background-color var(--dur) var(--ease-out);
 }
 
-.act__row:first-child {
+.act__item:first-child .act__row {
   border-top-color: transparent;
 }
 
 .act__row:hover {
-  background: rgb(31 78 140 / 0.04);
+  background: rgb(var(--prussian-rgb) / 0.04);
+  color: inherit;
+}
+
+.act__row:focus-visible {
+  outline: 2px solid var(--prussian);
+  outline-offset: -2px;
+}
+
+.act__go {
+  color: var(--graphite-soft);
+  transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.act__row:hover .act__go {
+  color: var(--prussian);
+  transform: translateX(2px);
 }
 
 .act__number {
@@ -532,7 +550,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--prussian);
+  background: var(--primary);
   transform-origin: left;
 }
 
@@ -561,6 +579,10 @@
 
   .act__row {
     grid-template-columns: 3rem minmax(0, 1fr);
+  }
+
+  .act__go {
+    display: none;
   }
 
   .act__number {
@@ -723,12 +745,12 @@
 .tile {
   padding: var(--s-3);
   border-radius: var(--r-control);
-  background: rgb(23 32 47 / 0.035);
+  background: rgb(var(--ink-rgb) / 0.035);
   transition: background-color var(--dur) var(--ease-out);
 }
 
 .tile:hover {
-  background: rgb(31 78 140 / 0.07);
+  background: rgb(var(--prussian-rgb) / 0.07);
 }
 
 .tile__label {
@@ -785,11 +807,11 @@
   align-items: end;
   width: min(100%, 1.25rem);
   border-radius: 4px 4px 0 0;
-  background: rgb(23 32 47 / 0.035);
+  background: rgb(var(--ink-rgb) / 0.035);
 }
 
 .months__col[data-summer] .months__track {
-  background: repeating-linear-gradient(135deg, rgb(23 32 47 / 0.08) 0 1.5px, transparent 1.5px 4px);
+  background: repeating-linear-gradient(135deg, rgb(var(--ink-rgb) / 0.08) 0 1.5px, transparent 1.5px 4px);
 }
 
 .months__bar {
@@ -813,7 +835,7 @@
   translate: -50% 4px;
   padding: 2px var(--s-2);
   border-radius: var(--r-chip);
-  background: rgb(23 32 47 / 0.92);
+  background: rgb(var(--shade-rgb) / 0.92);
   color: #fff;
   font-size: var(--t-xs);
   white-space: nowrap;
@@ -864,4 +886,63 @@
 
 .topics__row .bar {
   grid-column: 1 / -1;
+}
+
+/* ---------- lesson schedule (read-only) ---------- */
+
+.sched {
+  margin-top: var(--s-5);
+  padding: var(--s-4) var(--s-5);
+}
+
+.sched.glow-card:hover {
+  transform: none;
+}
+
+.sched__title {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+
+.sched__title svg {
+  color: var(--prussian);
+}
+
+.sched__empty {
+  color: var(--graphite);
+  font-size: var(--t-sm);
+}
+
+.sched__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sched__day {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 8.5rem;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--prussian-wash);
+}
+
+.sched__name {
+  color: var(--prussian);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.sched__times {
+  display: grid;
+  gap: 2px;
+  font-size: var(--t-sm);
 }

@@ -237,6 +237,15 @@ export type QuizPageState =
   | { kind: 'live'; attempt: LiveAttempt }
   | { kind: 'review'; review: AttemptReview }
 
+/** One of the student's own finished attempts (from the profile's activity list), even an older
+ *  one from before the tutor reopened the quiz. Null for anything else. */
+export async function readOwnAttempt(uid: string, quizId: string, attemptId: string): Promise<AttemptReview | null> {
+  if (!ID.test(quizId) || !/^[A-Za-z0-9_-]{1,200}$/.test(attemptId)) return null
+  const a = (await db().doc(`quizAttempts/${attemptId}`).get()).data()
+  if (!a || a.uid !== uid || a.quizId !== quizId || a.status !== 'submitted') return null
+  return toReview(attemptId, a)
+}
+
 export async function readQuizPage(uid: string, grade: Grade, quizId: string): Promise<QuizPageState> {
   if (!ID.test(quizId)) return { kind: 'unavailable' }
   const [stSnap, quizSnap] = await Promise.all([statusRef(uid, quizId).get(), db().doc(`quizzes/${quizId}`).get()])

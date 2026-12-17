@@ -1,0 +1,185 @@
+import 'server-only'
+import { FieldValue, Timestamp } from 'firebase-admin/firestore'
+import { z } from 'zod'
+import { scheduleSchema, type Slot } from '../schedule'
+import { isSchoolYearId, schoolYearOf, type SchoolYearId } from '../school-year'
+import { adminAuth, db } from './firebase'
+import { adminEmail } from './session'
+
+/* The tutor's tools for one student (schedule, private notes, removal) and for co-admins.
+   Every caller must have passed requireAdmin()/adminPage() first.
+
+   users/{uid}.schedule              weekly lessons — the student sees these
+   users/{uid}/private/tutor         { firstLessonOn, yearStarts{yearId: day}, notes } — tutor only
+   admins/{uid}                      { email, grantedBy, grantedAt } — extra admins (the main one is ADMIN_EMAIL) */
+
+export class StudentAdminError extends Error {}
+
+const UID = /^[A-Za-z0-9]{1,128}$/
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const iso = (v: unknown) => (v instanceof Timestamp ? v.toDate().toISOString() : null)
+
+function audit(tx: FirebaseFirestore.Transaction | FirebaseFirestore.WriteBatch, entry: Record<string, unknown>) {
+  tx.create(db().collection('adminAuditLogs').doc(), { ...entry, at: FieldValue.serverTimestamp() })
+}
+
+async function studentDoc(uid: string) {
+  if (!UID.test(uid)) throw new StudentAdminError('Unknown student')
+  const ref = db().doc(`users/${uid}`)
+  const d = (await ref.get()).data()
+  if (!d || d.role !== 'student') throw new StudentAdminError('This student no longer exists.')
+  return { ref, d }
+}
+
+/* ---------- schedule ---------- */
+
+export async function saveSchedule(uid: string, raw: unknown, actor: string): Promise<Slot[]> {
+  const parsed = scheduleSchema.safeParse(raw)
+  if (!parsed.success) throw new StudentAdminError(parsed.error.issues[0]?.message ?? 'Check the lesson times.')
+  const { ref, d } = await studentDoc(uid)
+  const batch = db().batch()
+  batch.update(ref, { schedule: parsed.data, scheduleUpdatedAt: FieldValue.serverTimestamp() })
+  audit(batch, { action: 'student.schedule', actor, target: `users/${uid}`, before: d.schedule ?? [], after: parsed.data })
+  await batch.commit()
+  return parsed.data
+}
+
+/* ---------- private notes (tutor only) ---------- */
+
+export interface TutorNotes {
+  /** First lesson ever with the tutor. */
+  firstLessonOn: string
+  /** The day lessons started in each school year (keyed "2026-2027"). */
+  yearStarts: Record<SchoolYearId, string>
+  notes: string
+  updatedAt: string | null
+}
+
+export const tutorNotesSchema = z.object({
+  firstLessonOn: z.union([z.literal(''), z.string().regex(DAY, 'Pick a date')]),
+  yearStarts: z
+    .record(z.string(), z.union([z.literal(''), z.string().regex(DAY, 'Pick a date')]))
+    .refine((r) => Object.keys(r).every(isSchoolYearId), 'Unknown school year')
+    .refine((r) => Object.entries(r).every(([y, day]) => !day || schoolYearOf(day) === y), 'A start date has to fall inside its school year'),
+  notes: z.string().trim().max(5000, 'Keep notes under 5000 characters'),
+})
+
+export async function readTutorNotes(uid: string): Promise<TutorNotes> {
+  const d = UID.test(uid) ? (await db().doc(`users/${uid}/private/tutor`).get()).data() : undefined
+  const yearStarts: Record<string, string> = {}
+  for (const [y, day] of Object.entries(d?.yearStarts ?? {})) if (isSchoolYearId(y) && typeof day === 'string' && DAY.test(day)) yearStarts[y] = day
+  return {
+    firstLessonOn: typeof d?.firstLessonOn === 'string' && DAY.test(d.firstLessonOn) ? d.firstLessonOn : '',
+    yearStarts,
+    notes: typeof d?.notes === 'string' ? d.notes : '',
+    updatedAt: iso(d?.updatedAt),
+  }
+}
+
+export async function saveTutorNotes(uid: string, raw: unknown, actor: string): Promise<void> {
+  const parsed = tutorNotesSchema.safeParse(raw)
+  if (!parsed.success) throw new StudentAdminError(parsed.error.issues[0]?.message ?? 'Check the dates.')
+  await studentDoc(uid)
+  const yearStarts = Object.fromEntries(Object.entries(parsed.data.yearStarts).filter(([, d]) => d))
+  const batch = db().batch()
+  batch.set(db().doc(`users/${uid}/private/tutor`), { ...parsed.data, yearStarts, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor })
+  audit(batch, { action: 'student.notes', actor, target: `users/${uid}/private/tutor` })
+  await batch.commit()
+}
+
+/* ---------- removing a student ---------- */
+
+/** Deletes the student's sign-in account and everything Tutor stores about them: profile, contact
+ *  details, notes, years, activity and quiz attempts. Irreversible; the audit log keeps who and when. */
+export async function removeStudent(uid: string, actor: string): Promise<{ name: string }> {
+  const { ref, d } = await studentDoc(uid)
+  if ((await db().doc(`admins/${uid}`).get()).exists) throw new StudentAdminError('This account is an admin. Remove its admin rights first.')
+  const name = `${d.name ?? ''} ${d.surname ?? ''}`.trim()
+
+  // Sign-in first: once it is gone they can't start anything new while the data is removed.
+  try {
+    await (await adminAuth()).deleteUser(uid)
+  } catch (error) {
+    if ((error as { code?: string }).code !== 'auth/user-not-found') throw error
+  }
+  const attempts = await db().collection('quizAttempts').where('uid', '==', uid).get()
+  const writer = db().bulkWriter()
+  for (const a of attempts.docs) void writer.delete(a.ref)
+  await writer.close()
+  await db().recursiveDelete(ref)
+
+  const batch = db().batch()
+  audit(batch, { action: 'student.remove', actor, target: `users/${uid}`, before: { name, email: d.email ?? '', grade: d.grade ?? null, attempts: attempts.size } })
+  await batch.commit()
+  return { name }
+}
+
+/* ---------- admins ---------- */
+
+export interface AdminRow {
+  uid: string | null
+  email: string
+  main: boolean
+  grantedBy: string
+  grantedAt: string | null
+}
+
+export async function listAdmins(): Promise<AdminRow[]> {
+  const snap = await db().collection('admins').get()
+  const main = adminEmail()
+  const extra = snap.docs
+    .map((d) => ({ uid: d.id, email: String(d.data().email ?? ''), main: false, grantedBy: String(d.data().grantedBy ?? ''), grantedAt: iso(d.data().grantedAt) }))
+    .sort((a, b) => (a.grantedAt ?? '').localeCompare(b.grantedAt ?? ''))
+  return main ? [{ uid: null, email: main, main: true, grantedBy: '', grantedAt: null }, ...extra] : extra
+}
+
+const emailSchema = z.string().trim().toLowerCase().email('Enter an email address').max(254)
+
+/** Gives admin rights to the account with this email, creating a password-less sign-in account if
+ *  there is none (they set a password with "Forgot password"). Student accounts are refused, so a
+ *  student's data never mixes with an admin's. Only the main admin may call this. */
+export async function grantAdmin(rawEmail: unknown, actor: string): Promise<{ email: string; created: boolean }> {
+  const parsed = emailSchema.safeParse(rawEmail)
+  if (!parsed.success) throw new StudentAdminError(parsed.error.issues[0]?.message ?? 'Enter an email address')
+  const email = parsed.data
+  if (email === adminEmail()) throw new StudentAdminError('That’s already the main admin.')
+
+  const auth = await adminAuth()
+  let uid: string
+  let created = false
+  try {
+    uid = (await auth.getUserByEmail(email)).uid
+  } catch (error) {
+    if ((error as { code?: string }).code !== 'auth/user-not-found') throw error
+    uid = (await auth.createUser({ email })).uid
+    created = true
+  }
+
+  const ref = db().doc(`admins/${uid}`)
+  await db().runTransaction(async (tx) => {
+    const [user, existing] = await Promise.all([tx.get(db().doc(`users/${uid}`)), tx.get(ref)])
+    if (existing.exists) throw new StudentAdminError('This person is already an admin.')
+    if (user.exists) throw new StudentAdminError('This email belongs to a student account. Use a different email for admin access.')
+    tx.create(ref, { email, grantedBy: actor, grantedAt: FieldValue.serverTimestamp() })
+    audit(tx, { action: 'admin.grant', actor, target: `admins/${uid}`, after: { email } })
+  })
+  return { email, created }
+}
+
+export async function revokeAdmin(uid: unknown, actor: string, actorUid: string): Promise<void> {
+  if (typeof uid !== 'string' || !UID.test(uid)) throw new StudentAdminError('Unknown admin')
+  if (uid === actorUid) throw new StudentAdminError('You can’t remove your own admin rights.')
+  const ref = db().doc(`admins/${uid}`)
+  await db().runTransaction(async (tx) => {
+    const d = (await tx.get(ref)).data()
+    if (!d) throw new StudentAdminError('This person is no longer an admin.')
+    tx.delete(ref)
+    audit(tx, { action: 'admin.revoke', actor, target: `admins/${uid}`, before: { email: d.email ?? '' } })
+  })
+  // End their open sessions now rather than at the next request's check.
+  try {
+    await (await adminAuth()).revokeRefreshTokens(uid)
+  } catch {
+    /* account already gone */
+  }
+}

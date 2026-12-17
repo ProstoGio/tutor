@@ -64,8 +64,8 @@
   --r-control: 8px;
   --r-panel: 12px;
 
-  --shadow-float: 0 1px 2px rgb(23 32 47 / 0.06), 0 8px 24px -8px rgb(23 32 47 / 0.18);
-  --shadow-modal: 0 24px 64px -16px rgb(23 32 47 / 0.35);
+  --shadow-float: 0 1px 2px rgb(var(--shade-rgb) / 0.06), 0 8px 24px -8px rgb(var(--shade-rgb) / 0.18);
+  --shadow-modal: 0 24px 64px -16px rgb(var(--shade-rgb) / 0.35);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   /* Spring with a ~6% overshoot, written as linear() so CSS-only hovers feel physical. */
@@ -76,7 +76,109 @@
   --sidebar-w: 15rem;
   --content-max: 72rem;
 
+  /* Theme plumbing: solid fills behind white text, alert inks, and colour channels for the
+     translucent glass surfaces (rgb(var(--x-rgb) / alpha)). Dark mode redefines only these. */
+  --primary: #1f4e8c;
+  --primary-hover: #2558a0;
+  --danger: #b42318;
+  --ink-solid: #17202f;
+  --toast-error: #7a1a12;
+  --alert-error-border: #f2c4bf;
+  --alert-error-text: #7a1a12;
+  --alert-success-border: #b9dfc4;
+  --alert-success-text: #174d30;
+  --alert-info-border: #c9d7ec;
+  --alert-info-text: #163a69;
+  --alert-warning-border: #efd5a8;
+  --alert-warning-text: #6e4200;
+  --ink-rgb: 23 32 47; /* tints that darken the surface */
+  --shade-rgb: 23 32 47; /* shadows, scrims */
+  --glass-rgb: 255 255 255; /* frosted surfaces */
+  --hi-rgb: 255 255 255; /* top-edge highlights */
+  --paper-rgb: 245 247 250;
+  --prussian-rgb: 31 78 140;
+  --amber-rgb: 184 110 0;
+  --signal-rgb: 180 35 24;
+  --correct-rgb: 35 116 71;
+  --act2-rgb: 95 185 122;
+  --wash-rgb: 232 238 247;
+  --amber-wash-rgb: 251 241 225;
+
   color-scheme: light;
+}
+
+/* ---------- Dark mode ----------
+   Set on <html data-theme="dark"> (from the saved choice, or the system setting on first visit).
+   Same hues, re-stepped for a dark ground: accents get lighter, washes get deeper, activity greens
+   go from dim (little) to bright (a lot) so the calendar still reads at a glance. */
+:root[data-theme='dark'] {
+  --paper: #0e131b;
+  --paper-raised: #161d28;
+  --paper-sunk: #0a0e14;
+  --ink: #e5eaf1;
+  --graphite: #a2acbc; /* 7.9:1 on paper */
+  --graphite-soft: #6d788a;
+  --rule: #253042;
+  --rule-strong: #33405a;
+  --grid: #19212e;
+
+  --prussian: #8eb4ec;
+  --prussian-hover: #aac8f3;
+  --prussian-wash: #172539;
+
+  --amber: #e5a54e;
+  --amber-wash: #2a2014;
+
+  --act-1: #1c4a2c;
+  --act-2: #2e8a4f;
+  --act-3: #63cd86;
+  --correct: #63cd86;
+  --correct-wash: #12271a;
+
+  --signal: #f27f73;
+  --signal-wash: #2c1513;
+  --summer: #1b2230;
+
+  --primary: #2b5fa8;
+  --primary-hover: #3570c0;
+  --danger: #c2382a;
+  --ink-solid: #222c3c;
+  --toast-error: #8e2219;
+  --alert-error-border: #5b2621;
+  --alert-error-text: #f6b5ad;
+  --alert-success-border: #23533a;
+  --alert-success-text: #a3dfb8;
+  --alert-info-border: #2a3f61;
+  --alert-info-text: #b8cff1;
+  --alert-warning-border: #5a4421;
+  --alert-warning-text: #f1cb8b;
+  --ink-rgb: 229 234 241;
+  --shade-rgb: 0 0 0;
+  --glass-rgb: 24 31 43;
+  --hi-rgb: 120 135 160;
+  --paper-rgb: 14 19 27;
+  --prussian-rgb: 142 180 236;
+  --amber-rgb: 229 165 78;
+  --signal-rgb: 242 127 115;
+  --correct-rgb: 99 205 134;
+  --act2-rgb: 46 138 79;
+  --wash-rgb: 23 37 57;
+  --amber-wash-rgb: 42 32 20;
+
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  --shadow-modal: 0 24px 64px -16px rgb(0 0 0 / 0.7);
+
+  color-scheme: dark;
+}
+
+/* The theme switch cross-fades colours once instead of snapping. */
+:root.theme-switching,
+:root.theme-switching * {
+  transition:
+    background-color 240ms var(--ease-out),
+    border-color 240ms var(--ease-out),
+    color 240ms var(--ease-out),
+    fill 240ms var(--ease-out) !important;
 }
 
 *,
@@ -184,7 +286,7 @@ svg {
   top: -3rem;
   z-index: 100;
   padding: var(--s-2) var(--s-4);
-  background: var(--ink);
+  background: var(--ink-solid);
   color: #fff;
   border-radius: var(--r-control);
 }
