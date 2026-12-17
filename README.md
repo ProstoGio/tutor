@@ -64,6 +64,7 @@ Firebase console:
 | `npm run lint` / `npm run typecheck` / `npm test` | ESLint, TypeScript, Vitest unit tests |
 | `npm run build` | Production build. Needs ~2 GB of free RAM; on small machines let Vercel build instead. |
 | `npm run seed` | Initialise Firestore (idempotent) |
+| `npm run sync-curriculum` | Show how topic grades in Firestore differ from `src/data/curriculum.ts`; add `-- --write` to apply |
 | `npm run setup-admin` | Prepare the admin account (idempotent) |
 
 ## Deployment
