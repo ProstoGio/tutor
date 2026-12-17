@@ -955,3 +955,46 @@
   gap: 2px;
   font-size: var(--t-sm);
 }
+
+/* ---------- 11th → 12th grade question ---------- */
+.twelfth {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-4);
+  margin-bottom: var(--s-5);
+  padding: var(--s-5);
+  border: 1px solid rgb(var(--prussian-rgb) / 0.25);
+  border-radius: calc(var(--r-panel) + 4px);
+  background: rgb(var(--prussian-rgb) / 0.06);
+}
+
+.twelfth--pending {
+  align-items: center;
+  border-color: var(--rule);
+  background: rgb(var(--glass-rgb) / 0.7);
+}
+
+.twelfth__icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--prussian);
+}
+
+.twelfth__title {
+  font-size: var(--t-lg);
+  font-weight: 600;
+}
+
+.twelfth__text {
+  margin-top: var(--s-1);
+  color: var(--graphite);
+  font-size: var(--t-sm);
+  max-width: 40rem;
+}
+
+.twelfth__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}

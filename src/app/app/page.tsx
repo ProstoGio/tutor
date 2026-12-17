@@ -1,7 +1,9 @@
 import { ProfileView } from '@/components/profile/ProfileView'
 import { ScheduleCard } from '@/components/profile/ScheduleCard'
+import { TwelfthPrompt } from '@/components/profile/TwelfthPrompt'
 import { Alert } from '@/components/ui/State'
 import { currentSchoolYear, pickYear, profileYears, tbilisiDay } from '@/lib/school-year'
+import { twelfthState } from '@/lib/server/grade-rollover'
 import { readCalendarSettings, readProfileYear } from '@/lib/server/profile'
 import { getT, titled } from '@/lib/server/prefs'
 import { studentPage } from '@/lib/server/session'
@@ -18,13 +20,23 @@ export default async function StudentHome({ searchParams }: { searchParams: Prom
   const years = profileYears(profile.joinedYearId, current)
   const yearId = pickYear(years, (await searchParams).year, current)
 
-  const [settings, year, t] = await Promise.all([readCalendarSettings(), readProfileYear(session.uid, yearId), getT()])
+  const [settings, year, t, twelfth] = await Promise.all([
+    readCalendarSettings(),
+    readProfileYear(session.uid, yearId),
+    getT(),
+    twelfthState(session.uid, profile.status, current),
+  ])
 
   return (
     <main id="main" className="app-main">
       {!session.emailVerified && (
         <div className="container profile__notice">
           <Alert tone="info">{t('Check your inbox for a link to verify your email address.')}</Alert>
+        </div>
+      )}
+      {twelfth && (
+        <div className="container">
+          <TwelfthPrompt state={twelfth} />
         </div>
       )}
       <ProfileView

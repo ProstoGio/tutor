@@ -3,6 +3,7 @@ import { getPrefs, titled } from '@/lib/server/prefs'
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { StudentAvatar } from '@/components/brand'
+import { GradeRequests } from '@/components/admin/TwelfthDecision'
 import { GlowCard } from '@/components/motion/GlowCard'
 import { Reveal, RevealGroup, RevealItem } from '@/components/motion/Reveal'
 import { formatDayLong, formatMonthDay, plural } from '@/lib/activity'
@@ -10,6 +11,7 @@ import { lessonGroups, lessonState, tbilisiMinutes, WEEKDAYS } from '@/lib/sched
 import { currentSchoolYear, GRADES, schoolYearLabel, tbilisiDay, weekdayMon0 } from '@/lib/school-year'
 import { listStudents } from '@/lib/server/admin'
 import { countMarkingQueue } from '@/lib/server/admin-attempts'
+import { pendingRequests } from '@/lib/server/grade-rollover'
 import { readCalendarSettings } from '@/lib/server/profile'
 import { adminPage } from '@/lib/server/session'
 
@@ -18,7 +20,7 @@ export const generateMetadata = () => titled('Admin')
 /* The tutor's overview: real counts from Firestore, nothing estimated. */
 export default async function AdminHome() {
   await adminPage()
-  const [students, settings, toMark, { lang }] = await Promise.all([listStudents(), readCalendarSettings(), countMarkingQueue(), getPrefs()])
+  const [students, settings, toMark, requests, { lang }] = await Promise.all([listStudents(), readCalendarSettings(), countMarkingQueue(), pendingRequests(), getPrefs()])
   const t = makeT(lang)
   const year = currentSchoolYear()
   const newThisYear = students.filter((s) => s.joinedYearId === year).length
@@ -36,6 +38,12 @@ export default async function AdminHome() {
           <h1 className="admin__title">{t('Overview')}</h1>
           <p className="admin__lede">{t('School year {year}', { year: schoolYearLabel(year) })}</p>
         </Reveal>
+
+        {requests.length > 0 && (
+          <Reveal>
+            <GradeRequests requests={requests} />
+          </Reveal>
+        )}
 
         <RevealGroup className="admin-tiles">
           <RevealItem>

@@ -5,10 +5,12 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft, Cake, Mail, Phone } from 'lucide-react'
 import { AttemptList } from '@/components/admin/AttemptList'
 import { RemoveStudent, ScheduleEditor, TutorNotesForm } from '@/components/admin/StudentTools'
+import { TwelfthDecision } from '@/components/admin/TwelfthDecision'
 import { ProfileView } from '@/components/profile/ProfileView'
 import { formatDayShort } from '@/lib/activity'
 import { currentSchoolYear, pickYear, profileYears, tbilisiDay } from '@/lib/school-year'
 import { listStudentAttempts } from '@/lib/server/admin-attempts'
+import { twelfthState } from '@/lib/server/grade-rollover'
 import { readCalendarSettings, readProfileYear } from '@/lib/server/profile'
 import { adminPage } from '@/lib/server/session'
 import { readTutorNotes } from '@/lib/server/student-admin'
@@ -36,12 +38,13 @@ export default async function AdminStudentPage({
   const current = currentSchoolYear(now)
   const years = profileYears(profile.joinedYearId, current)
   const yearId = pickYear(years, (await searchParams).year, current)
-  const [settings, year, contact, attempts, notes] = await Promise.all([
+  const [settings, year, contact, attempts, notes, twelfth] = await Promise.all([
     readCalendarSettings(),
     readProfileYear(uid, yearId),
     readContact(uid),
     listStudentAttempts(uid),
     readTutorNotes(uid),
+    twelfthState(uid, profile.status, current),
   ])
   const { lang } = await getPrefs()
   const t = makeT(lang)
@@ -52,6 +55,7 @@ export default async function AdminStudentPage({
         <Link href="/admin/students" className="admin-link admin-back">
           <ArrowLeft size={16} aria-hidden="true" /> {t('All students')}
         </Link>
+        {twelfth && <TwelfthDecision uid={uid} name={`${profile.name} ${profile.surname}`} requested={twelfth === 'pending'} />}
       </div>
       <ProfileView
         viewer="admin"

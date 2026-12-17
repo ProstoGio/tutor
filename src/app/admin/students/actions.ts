@@ -2,6 +2,7 @@
 import type { Slot } from '@/lib/schedule'
 import { logError } from '@/lib/server/http'
 import { AuthError, requireAdmin, type Session } from '@/lib/server/session'
+import { decideTwelfth, TransitionError } from '@/lib/server/grade-rollover'
 import { grantAdmin, removeStudent, revokeAdmin, saveSchedule, saveTutorNotes, StudentAdminError } from '@/lib/server/student-admin'
 
 /* Admin-only actions on students and admins. Every input is re-validated in student-admin.ts. */
@@ -14,7 +15,7 @@ async function guarded<T>(context: string, run: (session: Session) => Promise<T>
     return { ok: true, data: await run(session) }
   } catch (error) {
     if (error instanceof AuthError) return { ok: false, error: 'Your session has ended. Sign in again as the admin.' }
-    if (error instanceof StudentAdminError) return { ok: false, error: error.message }
+    if (error instanceof StudentAdminError || error instanceof TransitionError) return { ok: false, error: error.message }
     logError(`students: ${context}`, error)
     return { ok: false, error: 'That didn’t save. Check your connection and try again.' }
   }
@@ -44,4 +45,9 @@ export async function grantAdminAction(email: unknown): Promise<StudentActionRes
 /** Any admin may remove any other admin, the main admin included (uid 'main'). */
 export async function revokeAdminAction(uid: unknown, exit: unknown): Promise<StudentActionResult<{ email: string }>> {
   return guarded('revoke admin', (s) => revokeAdmin(uid, exit, s.email, s.uid))
+}
+
+/** Confirms (approve: true) or declines a student's move from 11th to 12th grade. */
+export async function decideTwelfthAction(uid: unknown, approve: unknown): Promise<StudentActionResult<{ grade: number }>> {
+  return guarded('grade 12', (s) => decideTwelfth(uid, approve === true, s.email))
 }

@@ -5,7 +5,10 @@ import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { adminAuth, db, firebaseConfigured } from './firebase'
 import type { StudentProfile } from '../schema'
-import { readStudentProfile } from './students'
+import { currentSchoolYear } from '../school-year'
+import { rollStudent } from './grade-rollover'
+import { logError } from './http'
+import { readStudentProfile, toStudentProfile } from './students'
 
 export const SESSION_COOKIE = 'tutor_session'
 export const SESSION_DAYS = 7
@@ -75,11 +78,26 @@ export async function requireAdmin(): Promise<Session> {
   return session
 }
 
+/** The student's profile, moved into the current school year first if 1 September has passed
+ *  since they were last here (the nightly job does the same for everyone; whichever runs first wins). */
+async function currentProfile(uid: string): Promise<StudentProfile | null> {
+  const profile = await readStudentProfile(uid)
+  if (!profile || profile.currentYearId >= currentSchoolYear()) return profile
+  try {
+    await rollStudent(uid)
+  } catch (error) {
+    logError('rollover: on visit', error)
+    return profile
+  }
+  const fresh = await db().doc(`users/${uid}`).get()
+  return fresh.exists ? toStudentProfile(uid, fresh.data()!) : null
+}
+
 export async function requireStudent(): Promise<{ session: Session; profile: StudentProfile }> {
   const session = await getSession()
   if (!session) throw new AuthError('signed-out')
   if (session.isAdmin) throw new AuthError('forbidden')
-  const profile = await readStudentProfile(session.uid)
+  const profile = await currentProfile(session.uid)
   if (!profile) throw new AuthError('no-profile')
   return { session, profile }
 }
@@ -92,7 +110,7 @@ export async function studentPage(): Promise<{ session: Session; profile: Studen
   const session = await getSession()
   if (!session) redirect('/login')
   if (session.isAdmin) redirect('/admin')
-  const profile = await readStudentProfile(session.uid)
+  const profile = await currentProfile(session.uid)
   if (!profile) redirect('/register/finish')
   return { session, profile }
 }
