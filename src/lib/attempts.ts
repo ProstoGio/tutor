@@ -223,6 +223,7 @@ export function toReviewQuestion(q: Question, answer: AnswerValue | undefined, r
     id: q.id,
     prompt: q.prompt,
     points: q.points,
+    ...(q.image ? { image: q.image } : {}),
     answer: answer ?? null,
     result: result ?? { status: 'unanswered' as const, awarded: 0, possible: q.points },
   }

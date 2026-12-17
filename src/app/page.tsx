@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Logo } from '@/components/brand'
-import { FeatureTabs } from '@/components/landing/FeatureTabs'
 import { HeroFade, HeroHeadline, HeroTilt } from '@/components/landing/HeroIntro'
 import { HeroPlot } from '@/components/landing/HeroPlot'
 import { GlowCard } from '@/components/motion/GlowCard'
@@ -45,7 +44,6 @@ export default async function LandingPage() {
           <Logo />
           <nav aria-label={t('Main')} className="site-nav">
             <a href="#how">{t('How it works')}</a>
-            <a href="#features">{t('Features')}</a>
           </nav>
           <div className="site-header__cta">
             <Preferences />
@@ -109,20 +107,6 @@ export default async function LandingPage() {
                 </RevealItem>
               ))}
             </RevealGroup>
-          </div>
-        </section>
-
-        <section id="features" className="section section--tint" aria-labelledby="features-title">
-          <div className="container">
-            <Reveal className="section-head">
-              <h2 id="features-title" className="section-head__title">
-                {t('Made for one tutor and their students')}
-              </h2>
-              <p className="section-head__lede">{t('Everything a student needs to practise, and everything a tutor needs to keep track.')}</p>
-            </Reveal>
-            <Reveal>
-              <FeatureTabs />
-            </Reveal>
           </div>
         </section>
 

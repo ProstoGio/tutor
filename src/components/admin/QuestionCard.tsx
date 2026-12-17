@@ -7,6 +7,7 @@ import { newId, QUESTION_TYPES, type EditorQuestion, type EditorQuestionType } f
 import { inputKind, inputShortcut, type FieldEl, type FieldKind, type Target } from '../editor/actions'
 import { RichField } from '../editor/RichField'
 import { formulaErrors } from '../rich/RichText'
+import { QuestionImageField } from './QuestionImageField'
 import { TextTools } from './TextTools'
 
 interface Props {
@@ -125,6 +126,8 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
         placeholder={ghost ? t('Write another question…') : t('Write the question…')}
         onActivate={activate}
       />
+
+      <QuestionImageField image={q.image} label={label} onChange={(image) => set('image', image)} />
 
       {choice && (
         <div className="qc__options" role="group" aria-label={`${label}: ${t('options')}`}>

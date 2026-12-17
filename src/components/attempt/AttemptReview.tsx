@@ -9,6 +9,7 @@ import { formatDuration, toleranceLabel, type AttemptResult as Result, type Revi
 import { quizTitle } from '@/lib/quizzes'
 import type { QuestionStatus } from '@/lib/schema'
 import { CountUp } from '../profile/CountUp'
+import { QuestionImage } from '../rich/QuestionImage'
 import { RichLine, RichText } from '../rich/RichText'
 import { Button, ButtonLink } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
@@ -250,6 +251,7 @@ export function ReviewCard({ q, n }: { q: ReviewQuestion; n: number }) {
       </header>
 
       <RichText text={q.prompt} className="qr-card__prompt" />
+      {q.image && <QuestionImage image={q.image} />}
 
       {(q.type === 'single' || q.type === 'multiple') && (
         <ul className="qr-opts">

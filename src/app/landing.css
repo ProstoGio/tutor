@@ -188,11 +188,6 @@
   padding-block: var(--s-8);
 }
 
-.section--tint {
-  background: linear-gradient(180deg, rgb(var(--wash-rgb) / 0.6), rgb(var(--paper-rgb) / 0));
-  border-top: 1px solid rgb(var(--ink-rgb) / 0.06);
-}
-
 /* Title on the left, description on the right: uses the full width instead of leaving the right side empty. */
 .section-head {
   display: grid;
@@ -281,113 +276,6 @@
 
 @media (max-width: 860px) {
   .steps {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ---------- Feature tabs ---------- */
-.ftabs__list {
-  display: inline-flex;
-  gap: var(--s-1);
-  padding: 4px;
-  margin-bottom: var(--s-5);
-  border-radius: 999px;
-  background: rgb(var(--ink-rgb) / 0.05);
-  border: 1px solid rgb(var(--ink-rgb) / 0.06);
-}
-
-.ftabs__tab {
-  position: relative;
-  min-height: 2.5rem;
-  padding: 0 var(--s-5);
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--graphite);
-  font-size: var(--t-sm);
-  font-weight: 500;
-  cursor: pointer;
-  transition: color var(--dur) var(--ease-out);
-}
-
-.ftabs__tab:hover,
-.ftabs__tab[aria-selected='true'] {
-  color: var(--ink);
-}
-
-.ftabs__pill {
-  position: absolute;
-  inset: 0;
-  border-radius: 999px;
-  background: rgb(var(--glass-rgb) / 0.92);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 1px 2px rgb(var(--shade-rgb) / 0.08),
-    0 6px 14px -8px rgb(var(--shade-rgb) / 0.3);
-}
-
-.ftabs__label {
-  position: relative;
-}
-
-.feature-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.feature-grid > li {
-  min-width: 0;
-}
-
-.feature-card {
-  padding: var(--s-5);
-}
-
-.feature-card__icon {
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: var(--r-control);
-  background: var(--prussian-wash);
-  color: var(--prussian);
-  transition:
-    transform 560ms var(--ease-spring),
-    background-color 300ms var(--ease-out),
-    color 300ms var(--ease-out);
-}
-
-@media (hover: hover) {
-  .feature-card:hover .feature-card__icon {
-    transform: translateY(-2px) scale(1.06);
-    background: var(--primary);
-    color: #fff;
-  }
-}
-
-.feature-card__title {
-  margin-top: var(--s-4);
-  font-size: var(--t-md);
-}
-
-.feature-card__body {
-  margin-top: var(--s-1);
-  color: var(--graphite);
-  font-size: var(--t-sm);
-}
-
-@media (max-width: 960px) {
-  .feature-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 600px) {
-  .feature-grid {
     grid-template-columns: 1fr;
   }
 }

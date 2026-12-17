@@ -2,6 +2,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { db } from './firebase'
+import { missingImages } from './images'
 import {
   emptyQuiz,
   fingerprint,
@@ -200,6 +201,8 @@ export async function saveQuiz(idOrNull: string | null, input: EditorQuiz, actor
     ready = toPublishable(draft)
     if (!ready.ok) throw new QuizError('Some things need fixing before this quiz can be published.', undefined, ready.issues)
     names = await checkTaxonomy(ready.data.grade, ready.data.topicId, ready.data.subtopicIds)
+    const missing = await missingImages(ready.data.questions.flatMap((q) => (q.image ? [q.image.id] : [])))
+    if (missing.length) throw new QuizError('A picture in this quiz didn’t finish uploading. Remove it and add it again.')
   }
 
   const ref = idOrNull ? db().doc(`quizzes/${idOrNull}`) : db().collection('quizzes').doc()

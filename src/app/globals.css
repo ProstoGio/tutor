@@ -308,7 +308,20 @@ svg {
 }
 
 /* Georgian: Mkhedruli has tall ascenders and descenders and no capitals, so it needs a little more
-   line height, and the tight negative tracking tuned for Latin headlines crowds its letters. */
+   line height, and the tight negative tracking tuned for Latin headlines crowds its letters.
+   Its letters also look bigger than Latin at the same size, and Georgian words run longer, so the
+   whole type scale steps down: a little for text, more for headlines. */
+:root[lang='ka'] {
+  --t-xs: 0.71875rem; /* 11.5 */
+  --t-sm: 0.8125rem; /* 13 */
+  --t-md: 0.9375rem; /* 15 */
+  --t-lg: 1.03125rem; /* 16.5 */
+  --t-xl: 1.15625rem; /* 18.5 */
+  --t-2xl: 1.28125rem; /* 20.5 */
+  --t-3xl: 1.75rem; /* 28 */
+  --t-4xl: 2.25rem; /* 36 */
+  --t-5xl: clamp(1.875rem, 1.35rem + 2.1vw, 3rem); /* 30 → 48 */
+}
 :root[lang='ka'] body {
   line-height: 1.6;
 }

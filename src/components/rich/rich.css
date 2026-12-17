@@ -68,3 +68,73 @@
 .rt--line {
   display: inline;
 }
+
+/* ---------- a question's picture ---------- */
+.qimg {
+  margin: var(--s-3) 0 0;
+  max-width: 100%;
+}
+
+.qimg__open {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-control);
+  overflow: hidden;
+  background: #fff; /* diagrams are drawn on white, in dark mode too */
+  cursor: zoom-in;
+}
+
+.qimg__open:focus-visible {
+  outline: 2px solid var(--prussian);
+  outline-offset: 2px;
+}
+
+.qimg__img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(26rem, 60vh);
+  object-fit: contain;
+}
+
+.qimg__zoom {
+  position: absolute;
+  right: var(--s-2);
+  bottom: var(--s-2);
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 999px;
+  background: rgb(var(--glass-rgb) / 0.85);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgb(var(--shade-rgb) / 0.2);
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease-out);
+}
+
+.qimg__open:hover .qimg__zoom,
+.qimg__open:focus-visible .qimg__zoom {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .qimg__zoom {
+    opacity: 1;
+  }
+}
+
+.qimg__full {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 78vh;
+  margin-inline: auto;
+  border-radius: var(--r-control);
+  background: #fff;
+}

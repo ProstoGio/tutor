@@ -2,6 +2,7 @@
 import { editorQuizSchema, type PublishIssue } from '@/lib/quiz-editor'
 import { deleteQuiz, QuizError, saveQuiz, setQuizArchived, type QuizAdminStatus, type SaveResult } from '@/lib/server/admin-quizzes'
 import { logError } from '@/lib/server/http'
+import { ImageError, MAX_IMAGE_BYTES, saveImage } from '@/lib/server/images'
 import { AuthError, requireAdmin } from '@/lib/server/session'
 
 /* Admin-only Server Actions for the quiz builder. Every input is re-validated here. */
@@ -15,6 +16,7 @@ async function guarded<T>(context: string, run: (actor: string) => Promise<T>): 
   } catch (error) {
     if (error instanceof AuthError) return { ok: false, error: 'Your session has ended. Sign in again as the admin.' }
     if (error instanceof QuizError) return { ok: false, error: error.message, field: error.field, issues: error.issues }
+    if (error instanceof ImageError) return { ok: false, error: error.message }
     logError(`quiz: ${context}`, error)
     return { ok: false, error: 'That didn’t save. Check your connection and try again.' }
   }
@@ -43,5 +45,17 @@ export async function deleteQuizAction(id: unknown): Promise<QuizActionResult<nu
     if (typeof id !== 'string' || !idOk(id)) throw new QuizError('Unknown quiz')
     await deleteQuiz(id, actor)
     return null
+  })
+}
+
+/** A picture for a question, already shrunk in the browser. Checked again here: size, real image
+ *  bytes (not the name or declared type), and pixel size. */
+export async function uploadQuestionImageAction(form: FormData): Promise<QuizActionResult<{ id: string; w: number; h: number }>> {
+  return guarded('image', async (actor) => {
+    const file = form.get('file')
+    if (!(file instanceof Blob)) throw new ImageError('Choose a picture.')
+    if (file.size > MAX_IMAGE_BYTES) throw new ImageError('That picture is too large even after shrinking. Try a smaller one.')
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    return saveImage(bytes, Number(form.get('w')), Number(form.get('h')), actor)
   })
 }

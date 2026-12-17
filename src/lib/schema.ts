@@ -103,10 +103,27 @@ const optionSchema = z.object({
   correct: z.boolean(),
 })
 
+/* ---------- question images ---------- */
+
+/** Ids are random and unguessable; the bytes live in questionImages/{id} (see server/images.ts). */
+export const IMAGE_ID = /^img_[A-Za-z0-9_-]{20,40}$/
+
+export const questionImageSchema = z.object({
+  id: z.string().regex(IMAGE_ID),
+  /** Pixel size, so the page reserves the right space before the image loads. */
+  w: z.number().int().min(1).max(4096),
+  h: z.number().int().min(1).max(4096),
+  /** What the picture shows, for screen readers. */
+  alt: trimmed(300).default(''),
+})
+export type QuestionImage = z.output<typeof questionImageSchema>
+
 const base = {
   id: z.string().min(1).max(40),
   prompt: trimmed(4000).min(1, 'Write the question'),
   points: z.number().int().min(1).max(100).default(1),
+  /** Shown under the question text. */
+  image: questionImageSchema.optional(),
 }
 
 export const questionSchema = z.discriminatedUnion('type', [
@@ -151,20 +168,22 @@ export interface QuestionResult {
 }
 
 /** What a student sees while attempting: no answer keys, no guidance. */
+type PublicBase = { id: string; prompt: string; points: number; image?: QuestionImage }
 export type PublicQuestion =
-  | { id: string; type: 'single' | 'multiple'; prompt: string; points: number; options: { id: string; text: string }[] }
-  | { id: string; type: 'short'; prompt: string; points: number; numeric: boolean }
-  | { id: string; type: 'long'; prompt: string; points: number }
+  | (PublicBase & { type: 'single' | 'multiple'; options: { id: string; text: string }[] })
+  | (PublicBase & { type: 'short'; numeric: boolean })
+  | (PublicBase & { type: 'long' })
 
 export function toPublicQuestion(q: Question): PublicQuestion {
+  const b: PublicBase = { id: q.id, prompt: q.prompt, points: q.points, ...(q.image ? { image: q.image } : {}) }
   switch (q.type) {
     case 'single':
     case 'multiple':
-      return { id: q.id, type: q.type, prompt: q.prompt, points: q.points, options: q.options.map(({ id, text }) => ({ id, text })) }
+      return { ...b, type: q.type, options: q.options.map(({ id, text }) => ({ id, text })) }
     case 'short':
-      return { id: q.id, type: 'short', prompt: q.prompt, points: q.points, numeric: q.numeric }
+      return { ...b, type: 'short', numeric: q.numeric }
     case 'long':
-      return { id: q.id, type: 'long', prompt: q.prompt, points: q.points }
+      return { ...b, type: 'long' }
   }
 }
 

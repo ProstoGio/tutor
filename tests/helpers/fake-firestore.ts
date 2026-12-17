@@ -28,6 +28,10 @@ export function fakeFirestore(initial: Record<string, Data> = {}) {
       id: path.split('/').pop()!,
       path,
       get: async () => snap(path),
+      create: async (data: Data) => {
+        if (store.has(path)) throw new Error(`ALREADY_EXISTS: ${path}`)
+        store.set(path, data)
+      },
       collection: (name: string) => collectionRef(`${path}/${name}`),
     }
   }
@@ -56,7 +60,8 @@ export function fakeFirestore(initial: Record<string, Data> = {}) {
     store,
     doc: docRef,
     collection: collectionRef,
-    getAll: async (...refs: any[]) => refs.map((r) => snap(r.path)),
+    // The last argument may be read options ({ fieldMask }), as in real Firestore.
+    getAll: async (...refs: any[]) => refs.filter((r) => typeof r?.path === "string").map((r) => snap(r.path)),
     batch: () => {
       const writes: (() => void)[] = []
       return {

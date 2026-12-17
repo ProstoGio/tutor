@@ -4,6 +4,7 @@ import { Check } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { MAX_LONG_ANSWER, MAX_SHORT_ANSWER } from '@/lib/attempts'
 import type { AnswerValue, PublicQuestion } from '@/lib/schema'
+import { QuestionImage } from '../rich/QuestionImage'
 import { RichLine, RichText } from '../rich/RichText'
 
 export function typeHint(q: PublicQuestion): string {
@@ -39,6 +40,7 @@ export function QuestionInput({ question: q, value, onChange, disabled }: Props)
       <div className="qi__prompt" id={`${id}-prompt`}>
         <RichText text={q.prompt} />
       </div>
+      {q.image && <QuestionImage image={q.image} />}
 
       {(q.type === 'single' || q.type === 'multiple') && (
         <div className={`qi__options qi__options--${q.type}`} role={q.type === 'single' ? 'radiogroup' : 'group'} aria-labelledby={`${id}-prompt`}>

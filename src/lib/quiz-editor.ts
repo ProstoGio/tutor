@@ -3,7 +3,7 @@
    strict conversion used only when publishing. Pure, so it is unit-tested. */
 
 import { z } from 'zod'
-import { questionSchema, type Question } from './schema'
+import { questionImageSchema, questionSchema, type Question, type QuestionImage } from './schema'
 import { GRADES, type Grade } from './school-year'
 
 export type EditorQuestionType = 'single' | 'multiple' | 'short' | 'long'
@@ -28,6 +28,8 @@ export interface EditorQuestion {
   tolerancePct: number
   /** Long answer: expected answer or marking criteria, shown only to the admin when reviewing. */
   guidance: string
+  /** A picture shown under the question text. */
+  image?: QuestionImage | null
 }
 
 export interface EditorQuiz {
@@ -77,7 +79,7 @@ export function emptyQuiz(): EditorQuiz {
 
 /** A question nobody has touched: no prompt, no option text, no answers. Dropped when saving. */
 export function isBlank(q: EditorQuestion): boolean {
-  return !q.prompt.trim() && q.options.every((o) => !o.text.trim()) && q.accepted.every((a) => !a.trim()) && !q.guidance.trim()
+  return !q.image && !q.prompt.trim() && q.options.every((o) => !o.text.trim()) && q.accepted.every((a) => !a.trim()) && !q.guidance.trim()
 }
 
 /* ---------- draft validation: shape and size only ---------- */
@@ -95,6 +97,7 @@ export const editorQuestionSchema = z.object({
   numeric: z.boolean(),
   tolerancePct: z.number().min(0).max(100),
   guidance: text(4000),
+  image: questionImageSchema.nullish(),
 })
 
 export const editorQuizSchema = z.object({
@@ -163,7 +166,7 @@ export function toPublishable(quiz: EditorQuiz): { ok: true; data: Publishable }
 
 /** Only the fields that matter for the question's type; empty options/answers are dropped. */
 function strictQuestion(q: EditorQuestion): unknown {
-  const base = { id: q.id, type: q.type, prompt: q.prompt, points: q.points }
+  const base = { id: q.id, type: q.type, prompt: q.prompt, points: q.points, ...(q.image ? { image: q.image } : {}) }
   switch (q.type) {
     case 'single':
     case 'multiple':
@@ -187,6 +190,7 @@ export function fromQuestions(questions: Question[]): EditorQuestion[] {
     e.id = q.id
     e.prompt = q.prompt
     e.points = q.points
+    e.image = q.image ?? null
     if (q.type === 'single' || q.type === 'multiple') e.options = q.options.map((o) => ({ ...o }))
     if (q.type === 'short') {
       e.accepted = [...q.accepted]
