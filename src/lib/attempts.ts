@@ -3,7 +3,7 @@
    quizAttempts/{quizId}_{uid}_{round}   one attempt; round = resets so far + 1, so starting twice
                                           (double click, two tabs) can only ever create one document.
      { uid, quizId, quizNumber, version, grade, round, status: "in_progress" | "submitted",
-       startedAt, deadline, answers{qid: value}, updatedAt,
+       order[qid] (this student's question order), startedAt, deadline, answers{qid: value}, updatedAt,
        ── after submission ──  submittedAt, endedBy, results{qid}, correct, incorrect, unanswered,
                                pending, pointsAwarded, pointsPossible, scorePct|null, timeSpentSec, day, yearId }
    users/{uid}/quizStatus/{quizId}       { state, attemptId, deadline?, scorePct?, resetCount }
@@ -26,6 +26,53 @@ export type EndedBy = 'submitted' | 'time-up'
 
 export function attemptId(quizId: string, uid: string, round: number): string {
   return `${quizId}_${uid}_${round}`
+}
+
+/* ---------- each student's own question order ---------- */
+
+/** A small, well-mixed 32-bit generator seeded from a string (cyrb-style hash into mulberry32). */
+function seeded(seed: string): () => number {
+  let h = 1779033703 ^ seed.length
+  for (let i = 0; i < seed.length; i++) {
+    h = Math.imul(h ^ seed.charCodeAt(i), 3432918353)
+    h = (h << 13) | (h >>> 19)
+  }
+  let a = h >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** The question order for one attempt: a Fisher–Yates shuffle seeded by the attempt id, so each
+ *  student (and each retake) gets its own order. Saved on the attempt when it starts. */
+export function shuffledOrder(ids: string[], seed: string): string[] {
+  const out = [...ids]
+  const rand = seeded(seed)
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+/** Puts questions in a saved order. Anything the order doesn't name keeps its place at the end, so an
+ *  attempt from before shuffling (no order saved) shows the quiz's own order. */
+export function inOrder<T extends { id: string }>(items: T[], order: unknown): T[] {
+  if (!Array.isArray(order)) return items
+  const byId = new Map(items.map((q) => [q.id, q]))
+  const seen = new Set<string>()
+  const out: T[] = []
+  for (const id of order) {
+    const q = typeof id === 'string' ? byId.get(id) : undefined
+    if (q && !seen.has(id)) {
+      seen.add(id)
+      out.push(q)
+    }
+  }
+  return [...out, ...items.filter((q) => !seen.has(q.id))]
 }
 
 /** Keeps only answers to this quiz's questions, in the right shape: option ids that exist,
@@ -154,15 +201,21 @@ export type ReviewQuestion = PublicQuestion & {
   tolerance?: { abs?: number; rel?: number }
 }
 
-export interface AttemptReview {
+/** A finished attempt's numbers only: what the student sees. Which answers were right stays with
+ *  the tutor, so this never carries questions, answers or answer keys. */
+export interface AttemptResult {
   attemptId: string
   quiz: QuizHeader
-  questions: ReviewQuestion[]
   outcome: Omit<AttemptOutcome, 'results'>
   startedAt: string
   submittedAt: string
   endedBy: EndedBy
   timeSpentSec: number
+}
+
+/** The tutor's view: the numbers plus every question with the student's answer and the correct one. */
+export interface AttemptReview extends AttemptResult {
+  questions: ReviewQuestion[]
 }
 
 export function toReviewQuestion(q: Question, answer: AnswerValue | undefined, result: QuestionResult | undefined): ReviewQuestion {

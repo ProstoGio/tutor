@@ -977,9 +977,20 @@ a.att-list__row:focus-visible {
   border-radius: var(--r-control);
 }
 
+.admins__row {
+  flex-wrap: wrap;
+}
+
 .admins__row .person__text {
-  flex: 1;
+  flex: 1 1 12rem;
   min-width: 0;
+}
+
+.admins__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  margin-left: auto;
 }
 
 .admins__add {

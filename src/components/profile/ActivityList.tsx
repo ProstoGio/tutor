@@ -32,7 +32,7 @@ function Row({ item, viewer }: { item: ActivityItem; viewer: 'self' | 'admin' })
       exit={{ opacity: 0, transition: { duration: 0.12 } }}
       transition={{ type: 'spring', stiffness: 380, damping: 32 }}
     >
-      <Link href={href} className="act__row" aria-label={`${quizTitle(item.quizNumber, lang)}, ${t(item.topicName)}: ${viewer === 'admin' ? t('open answers') : t('open your answers')}`}>
+      <Link href={href} className="act__row" aria-label={`${quizTitle(item.quizNumber, lang)}, ${t(item.topicName)}: ${viewer === 'admin' ? t('open answers') : t('open your results')}`}>
       <span className="act__number num" aria-hidden="true">
         N{item.quizNumber}
       </span>

@@ -29,7 +29,13 @@ describe('schedule rules', () => {
 })
 
 let fake: ReturnType<typeof fakeFirestore>
-const auth = { deleteUser: vi.fn(async () => {}), getUserByEmail: vi.fn(), createUser: vi.fn(), revokeRefreshTokens: vi.fn(async () => {}) }
+const auth = {
+  deleteUser: vi.fn(async () => {}),
+  getUser: vi.fn(async (uid: string) => ({ uid, email: uid === 'mainUid' ? 'main@example.com' : `${uid}@example.com` })),
+  getUserByEmail: vi.fn(),
+  createUser: vi.fn(),
+  revokeRefreshTokens: vi.fn(async () => {}),
+}
 vi.mock('@/lib/server/firebase', () => ({ db: () => fake, adminAuth: async () => auth }))
 vi.mock('@/lib/server/session', () => ({ adminEmail: () => 'main@example.com' }))
 const admin = await import('@/lib/server/student-admin')
@@ -80,8 +86,23 @@ describe('student tools', () => {
     await expect(admin.grantAdmin('nino@example.com', 'main@example.com')).rejects.toThrow('student account')
     await expect(admin.grantAdmin('main@example.com', 'main@example.com')).rejects.toThrow('main admin')
 
-    await admin.revokeAdmin('newAdmin', 'main@example.com', 'mainUid')
+    await admin.revokeAdmin('newAdmin', 'student', 'main@example.com', 'mainUid')
     expect(fake.store.get('admins/newAdmin')).toBeUndefined()
-    await expect(admin.revokeAdmin('mainUid', 'main@example.com', 'mainUid')).rejects.toThrow('your own')
+    expect(auth.revokeRefreshTokens).toHaveBeenCalledWith('newAdmin')
+    expect(auth.deleteUser).not.toHaveBeenCalledWith('newAdmin')
+    await expect(admin.revokeAdmin('mainUid', 'student', 'main@example.com', 'mainUid')).rejects.toThrow('your own')
+  })
+
+  it('lets an added admin remove another, but never the main admin', async () => {
+    fake.store.set('admins/a2', { email: 'a2@example.com' })
+    fake.store.set('admins/mainUid', { email: 'main@example.com' })
+    expect(await admin.revokeAdmin('a2', 'remove', 'a1@example.com', 'a1')).toEqual({ email: 'a2@example.com' })
+    expect(fake.store.get('admins/a2')).toBeUndefined()
+    expect(auth.deleteUser).toHaveBeenCalledWith('a2')
+    expect([...fake.store.values()].some((v) => v.action === 'admin.remove' && v.actor === 'a1@example.com')).toBe(true)
+
+    await expect(admin.revokeAdmin('mainUid', 'remove', 'a1@example.com', 'a1')).rejects.toThrow('main admin')
+    await expect(admin.revokeAdmin('a2', 'remove', 'a1@example.com', 'a1')).rejects.toThrow('no longer an admin')
+    await expect(admin.revokeAdmin('a3', 'delete-everything', 'a1@example.com', 'a1')).rejects.toThrow('Choose')
   })
 })

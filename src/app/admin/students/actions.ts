@@ -11,7 +11,7 @@ export type StudentActionResult<T> = { ok: true; data: T } | { ok: false; error:
 async function guarded<T>(context: string, run: (session: Session) => Promise<T>, mainOnly = false): Promise<StudentActionResult<T>> {
   try {
     const session = await requireAdmin()
-    if (mainOnly && !session.isMainAdmin) return { ok: false, error: 'Only the main admin can change who is an admin.' }
+    if (mainOnly && !session.isMainAdmin) return { ok: false, error: 'Only the main admin can add admins.' }
     return { ok: true, data: await run(session) }
   } catch (error) {
     if (error instanceof AuthError) return { ok: false, error: 'Your session has ended. Sign in again as the admin.' }
@@ -42,13 +42,7 @@ export async function grantAdminAction(email: unknown): Promise<StudentActionRes
   return guarded('grant admin', (s) => grantAdmin(email, s.email), true)
 }
 
-export async function revokeAdminAction(uid: unknown): Promise<StudentActionResult<null>> {
-  return guarded(
-    'revoke admin',
-    async (s) => {
-      await revokeAdmin(uid, s.email, s.uid)
-      return null
-    },
-    true,
-  )
+/** Any admin may remove another added admin; the main admin can't be removed. */
+export async function revokeAdminAction(uid: unknown, exit: unknown): Promise<StudentActionResult<{ email: string }>> {
+  return guarded('revoke admin', (s) => revokeAdmin(uid, exit, s.email, s.uid))
 }

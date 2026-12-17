@@ -5,7 +5,7 @@ import { ArrowLeft, Check, CircleDashed, Contrast, Hourglass, Lock, Minus, X } f
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { formatWhen } from '@/lib/activity'
-import { formatDuration, toleranceLabel, type AttemptReview as Review, type ReviewQuestion } from '@/lib/attempts'
+import { formatDuration, toleranceLabel, type AttemptResult as Result, type ReviewQuestion } from '@/lib/attempts'
 import { quizTitle } from '@/lib/quizzes'
 import type { QuestionStatus } from '@/lib/schema'
 import { CountUp } from '../profile/CountUp'
@@ -23,14 +23,14 @@ const STATUS: Record<QuestionStatus, { label: string; Icon: typeof Check }> = {
   pending: { label: 'Awaiting review', Icon: Hourglass },
 }
 
-/** A finished attempt: the score, then every question with the student's answer and the correct one.
- *  Opened right after submitting, it starts with the results window. */
-export function AttemptReview({
-  review,
+/** A finished attempt, as the student sees it: the score and the counts, never which answer was right
+ *  (the data isn't even sent). Opened right after submitting, it starts with the results window. */
+export function AttemptResults({
+  result,
   justFinished,
   back = { href: '/app/quizzes', label: 'All quizzes' },
 }: {
-  review: Review
+  result: Result
   justFinished: boolean
   back?: { href: string; label: string }
 }) {
@@ -38,7 +38,7 @@ export function AttemptReview({
   const lang = useLang()
   const router = useRouter()
   const [showResults, setShowResults] = useState(justFinished)
-  const { quiz } = review
+  const { quiz } = result
 
   function closeResults() {
     setShowResults(false)
@@ -66,18 +66,10 @@ export function AttemptReview({
           </p>
         </header>
 
-        <Summary review={review} />
-
-        <ol className="qr__list">
-          {review.questions.map((q, i) => (
-            <li key={q.id}>
-              <ReviewCard q={q} n={i + 1} />
-            </li>
-          ))}
-        </ol>
+        <Summary result={result} />
 
         <p className="qr__foot">
-          {t('Only your tutor can reopen this quiz for another attempt. This attempt stays in your history either way.')}
+          {t('Your tutor goes through your answers with you. Only your tutor can reopen this quiz for another attempt; this attempt stays in your history either way.')}
         </p>
       </div>
 
@@ -89,14 +81,13 @@ export function AttemptReview({
           <>
             <ButtonLink href="/app/quizzes">{t('Back to quizzes')}</ButtonLink>
             <Button variant="primary" onClick={closeResults}>
-              {t('Review answers')}
+              {t('Close')}
             </Button>
           </>
         }
       >
-        <Results review={review} />
+        <Results result={result} />
       </Dialog>
-
     </main>
   )
 }
@@ -142,9 +133,9 @@ export function ScoreRing({ pct }: { pct: number | null }) {
   )
 }
 
-export function Tally({ review }: { review: Review }) {
+export function Tally({ result }: { result: Result }) {
   const t = useT()
-  const o = review.outcome
+  const o = result.outcome
   const items = [
     { key: 'correct', label: t('Correct'), value: o.correct },
     ...(o.partial ? [{ key: 'partial', label: t('Partly correct'), value: o.partial }] : []),
@@ -164,12 +155,19 @@ export function Tally({ review }: { review: Review }) {
   )
 }
 
-export function Facts({ review }: { review: Review }) {
+export function Facts({ result }: { result: Result }) {
   const t = useT()
   const lang = useLang()
-  const o = review.outcome
+  const o = result.outcome
+  const total = result.quiz.questionCount
   return (
     <dl className="facts">
+      <div>
+        <dt>{t('Answered')}</dt>
+        <dd className="num">
+          {total - o.unanswered} / {total}
+        </dd>
+      </div>
       <div>
         <dt>{t('Points')}</dt>
         <dd className="num">
@@ -180,21 +178,25 @@ export function Facts({ review }: { review: Review }) {
       <div>
         <dt>{t('Time spent')}</dt>
         <dd className="num">
-          {formatDuration(review.timeSpentSec, lang)}
-          <span className="facts__note"> {t('of {n} min', { n: review.quiz.durationMin })}</span>
+          {formatDuration(result.timeSpentSec, lang)}
+          <span className="facts__note"> {t('of {n} min', { n: result.quiz.durationMin })}</span>
         </dd>
       </div>
       <div>
-        <dt>{review.endedBy === 'time-up' ? t('Time ran out') : t('Submitted')}</dt>
-        <dd>{formatWhen(review.submittedAt, lang)}</dd>
+        <dt>{t('Started')}</dt>
+        <dd>{formatWhen(result.startedAt, lang)}</dd>
+      </div>
+      <div>
+        <dt>{result.endedBy === 'time-up' ? t('Time ran out') : t('Submitted')}</dt>
+        <dd>{formatWhen(result.submittedAt, lang)}</dd>
       </div>
     </dl>
   )
 }
 
-function Results({ review }: { review: Review }) {
+function Results({ result }: { result: Result }) {
   const t = useT()
-  const o = review.outcome
+  const o = result.outcome
   return (
     <div className="results">
       <ScoreRing pct={o.scorePct} />
@@ -203,30 +205,30 @@ function Results({ review }: { review: Review }) {
           ? t('Your written answers go to your tutor for marking. The score appears once they’re reviewed.')
           : o.pending
             ? t('Score of the automatically marked questions. Written answers are waiting for your tutor.')
-            : review.endedBy === 'time-up'
+            : result.endedBy === 'time-up'
               ? t('Time ran out, so your saved answers were handed in.')
               : t('Every answer is marked.')}
       </p>
-      <Tally review={review} />
-      <Facts review={review} />
+      <Tally result={result} />
+      <Facts result={result} />
     </div>
   )
 }
 
-function Summary({ review }: { review: Review }) {
+function Summary({ result }: { result: Result }) {
   const t = useT()
   return (
     <section className="qr__summary panel" aria-label={t('Result')}>
-      <ScoreRing pct={review.outcome.scorePct} />
+      <ScoreRing pct={result.outcome.scorePct} />
       <div className="qr__summary-body">
-        <Tally review={review} />
-        <Facts review={review} />
+        <Tally result={result} />
+        <Facts result={result} />
       </div>
     </section>
   )
 }
 
-/* ---------- questions ---------- */
+/* ---------- questions (the tutor's review only) ---------- */
 
 export function ReviewCard({ q, n }: { q: ReviewQuestion; n: number }) {
   const t = useT()
@@ -264,7 +266,7 @@ export function ReviewCard({ q, n }: { q: ReviewQuestion; n: number }) {
                   <RichLine text={o.text} />
                 </span>
                 <span className="qr-opt__tags">
-                  {picked && <span className="qr-tag">{t('Your answer')}</span>}
+                  {picked && <span className="qr-tag">{t('Student’s answer')}</span>}
                   {right && <span className="qr-tag qr-tag--right">{t('Correct')}</span>}
                   {right && !picked && q.type === 'multiple' && <span className="qr-tag qr-tag--missed">{t('Missed')}</span>}
                 </span>
@@ -277,7 +279,7 @@ export function ReviewCard({ q, n }: { q: ReviewQuestion; n: number }) {
       {q.type === 'short' && (
         <dl className="qr-text">
           <div>
-            <dt>{t('Your answer')}</dt>
+            <dt>{t('Student’s answer')}</dt>
             <dd className={q.answer ? '' : 'qr-text__none'}>{typeof q.answer === 'string' && q.answer ? q.answer : t('No answer')}</dd>
           </div>
           <div>
@@ -292,11 +294,11 @@ export function ReviewCard({ q, n }: { q: ReviewQuestion; n: number }) {
 
       {q.type === 'long' && (
         <div className="qr-long">
-          <p className="qr-long__label">{t('Your answer')}</p>
+          <p className="qr-long__label">{t('Student’s answer')}</p>
           {typeof q.answer === 'string' && q.answer ? <p className="qr-long__text">{q.answer}</p> : <p className="qr-text__none">{t('No answer')}</p>}
           {q.result.feedback && (
             <>
-              <p className="qr-long__label">{t('Tutor’s comment')}</p>
+              <p className="qr-long__label">{t('Your comment')}</p>
               <p className="qr-long__text">{q.result.feedback}</p>
             </>
           )}

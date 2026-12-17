@@ -108,7 +108,7 @@
 }
 
 /* ---------- Dark mode ----------
-   Set on <html data-theme="dark"> (from the saved choice, or the system setting on first visit).
+   Set on <html data-theme="dark"> only when the visitor picks it; light is the default.
    Same hues, re-stepped for a dark ground: accents get lighter, washes get deeper, activity greens
    go from dim (little) to bright (a lot) so the calendar still reads at a glance. */
 :root[data-theme='dark'] {

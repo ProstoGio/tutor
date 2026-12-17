@@ -69,10 +69,12 @@ describe('marking and reopening', () => {
     expect(fake.store.get('users/u1/quizStatus/qz')).toMatchObject({ scorePct: 57.1 })
     expect([...fake.store.entries()].filter(([k, v]) => k.startsWith('adminAuditLogs/') && v.action === 'attempt.mark')).toHaveLength(2)
 
-    // The student's review shows the comment.
+    // The student's page shows the new numbers; the tutor's review keeps the comment.
     const page = await student.readQuizPage('u1', 10, 'qz')
-    if (page.kind !== 'review') throw new Error(page.kind)
-    expect(page.review.questions[1].result).toMatchObject({ status: 'partial', feedback: 'Good, but name the law.' })
+    if (page.kind !== 'result') throw new Error(page.kind)
+    expect(page.result.outcome).toMatchObject({ partial: 1, pending: 0, scorePct: 57.1 })
+    const review = await student.toReview(id, fake.store.get(`quizAttempts/${id}`)!)
+    expect(review.questions[1].result).toMatchObject({ status: 'partial', feedback: 'Good, but name the law.' })
   })
 
   it('refuses marks that don’t fit', async () => {

@@ -33,9 +33,9 @@ const TABS: { id: 'students' | 'tutor'; label: string; features: Feature[] }[] =
       { icon: CalendarDays, title: 'A calendar for the whole year', body: 'Every day you practise turns green. Switch school years to compare.' },
       { icon: ChartNoAxesColumn, title: 'Statistics for the year you pick', body: 'Average and best score, correct answers and time spent, from your real attempts.' },
       { icon: Filter, title: 'Quizzes sorted by topic', body: 'Choose a topic, then any subtopics: kinematics, optics, capacitors…' },
-      { icon: Zap, title: 'Marked the moment you submit', body: 'See your score, what you got right and how long it took, straight away.' },
+      { icon: Zap, title: 'Marked the moment you submit', body: 'See your score, how many you got right and how long it took, straight away.' },
       { icon: Timer, title: 'Pick up where you left off', body: 'Closed the tab mid-quiz? Your answers and remaining time are still there.' },
-      { icon: History, title: 'Every attempt kept for review', body: 'Open a finished quiz to see your answers next to the correct ones.' },
+      { icon: History, title: 'Every attempt kept', body: 'Open a finished quiz any time to see its score and timing again.' },
     ],
   },
   {

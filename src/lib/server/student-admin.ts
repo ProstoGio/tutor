@@ -11,7 +11,8 @@ import { adminEmail } from './session'
 
    users/{uid}.schedule              weekly lessons — the student sees these
    users/{uid}/private/tutor         { firstLessonOn, yearStarts{yearId: day}, notes } — tutor only
-   admins/{uid}                      { email, grantedBy, grantedAt } — extra admins (the main one is ADMIN_EMAIL) */
+   admins/{uid}                      { email, grantedBy, grantedAt } — extra admins (the main one is ADMIN_EMAIL)
+   The main admin adds admins; any admin can remove another added admin or make them a student. */
 
 export class StudentAdminError extends Error {}
 
@@ -166,20 +167,36 @@ export async function grantAdmin(rawEmail: unknown, actor: string): Promise<{ em
   return { email, created }
 }
 
-export async function revokeAdmin(uid: unknown, actor: string, actorUid: string): Promise<void> {
+/** How an admin leaves: 'student' keeps their sign-in account, so next time they sign in they fill in
+ *  their student details and use Tutor as a student; 'remove' deletes the sign-in account too. */
+export type AdminExit = 'student' | 'remove'
+
+/** Takes away an added admin's rights. Any admin may do this to another added admin; nobody can do
+ *  it to themself or to the main admin (ADMIN_EMAIL lives in the server settings, not in admins/). */
+export async function revokeAdmin(uid: unknown, exit: unknown, actor: string, actorUid: string): Promise<{ email: string }> {
   if (typeof uid !== 'string' || !UID.test(uid)) throw new StudentAdminError('Unknown admin')
+  if (exit !== 'student' && exit !== 'remove') throw new StudentAdminError('Choose what happens to this account.')
   if (uid === actorUid) throw new StudentAdminError('You can’t remove your own admin rights.')
+  const auth = await adminAuth()
+  const account = await auth.getUser(uid).catch(() => null)
+  if (account?.email && account.email.toLowerCase() === adminEmail()) throw new StudentAdminError('The main admin can’t be removed here.')
+
   const ref = db().doc(`admins/${uid}`)
+  let email = ''
   await db().runTransaction(async (tx) => {
     const d = (await tx.get(ref)).data()
     if (!d) throw new StudentAdminError('This person is no longer an admin.')
+    email = String(d.email ?? '')
     tx.delete(ref)
-    audit(tx, { action: 'admin.revoke', actor, target: `admins/${uid}`, before: { email: d.email ?? '' } })
+    audit(tx, { action: exit === 'remove' ? 'admin.remove' : 'admin.toStudent', actor, target: `admins/${uid}`, before: { email } })
   })
-  // End their open sessions now rather than at the next request's check.
+
   try {
-    await (await adminAuth()).revokeRefreshTokens(uid)
-  } catch {
-    /* account already gone */
+    // Either way their open sessions end now, not at the next request's check.
+    if (exit === 'remove') await auth.deleteUser(uid)
+    else await auth.revokeRefreshTokens(uid)
+  } catch (error) {
+    if ((error as { code?: string }).code !== 'auth/user-not-found') throw error
   }
+  return { email }
 }

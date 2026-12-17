@@ -17,30 +17,21 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f5f7fa' },
-    { media: '(prefers-color-scheme: dark)', color: '#0e131b' },
-  ],
+  themeColor: '#f5f7fa',
   width: 'device-width',
   initialScale: 1,
 }
-
-/* Before first paint: with no saved theme, follow the device's setting. Tiny and synchronous on
-   purpose, so a dark-mode visitor never sees a white flash. */
-const themeScript = `(function(){try{var d=document.documentElement;if(!d.dataset.theme){d.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}}catch(e){}})()`
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { lang, theme } = await getPrefs()
   return (
     <html
       lang={lang}
-      data-theme={theme ?? undefined}
+      // Light unless the visitor picked dark with the header switch (saved in a cookie, read on the server).
+      data-theme={theme ?? 'light'}
       className={`${plex.variable} ${stix.variable} ${georgian.variable} ${georgianSerif.variable}`}
       suppressHydrationWarning
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
       <body>
         <a href="#main" className="skip-link">
           {lang === "ka" ? "მთავარ შინაარსზე გადასვლა" : "Skip to content"}

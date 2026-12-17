@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanAnswers, endOf, formatDuration, outcome, SAVE_GRACE_MS, toleranceLabel, toReviewQuestion } from '@/lib/attempts'
+import { cleanAnswers, endOf, formatDuration, inOrder, outcome, SAVE_GRACE_MS, shuffledOrder, toleranceLabel, toReviewQuestion } from '@/lib/attempts'
 import { questionSchema, toPublicQuestion, type Question } from '@/lib/schema'
 import { fakeFirestore } from '../helpers/fake-firestore'
 
@@ -22,6 +22,25 @@ const questions: Question[] = [
   q({ id: 'l', type: 'long', prompt: 'Explain', guidance: 'secret marking notes' }),
 ]
 const pub = questions.map(toPublicQuestion)
+
+describe('question order', () => {
+  const ids = Array.from({ length: 12 }, (_, i) => `q${i}`)
+
+  it('is a stable permutation that differs between students', () => {
+    const a = shuffledOrder(ids, 'qz_alice_1')
+    expect(shuffledOrder(ids, 'qz_alice_1')).toEqual(a)
+    expect([...a].sort()).toEqual([...ids].sort())
+    const orders = new Set(['qz_alice_1', 'qz_bob_1', 'qz_nino_1', 'qz_alice_2'].map((s) => shuffledOrder(ids, s).join()))
+    expect(orders.size).toBe(4)
+  })
+
+  it('applies a saved order and tolerates old or broken ones', () => {
+    const items = ['a', 'b', 'c'].map((id) => ({ id }))
+    expect(inOrder(items, ['c', 'a', 'b']).map((x) => x.id)).toEqual(['c', 'a', 'b'])
+    expect(inOrder(items, undefined)).toBe(items)
+    expect(inOrder(items, ['c', 'zz', 'c', 7]).map((x) => x.id)).toEqual(['c', 'a', 'b'])
+  })
+})
 
 describe('cleanAnswers', () => {
   it('keeps only known questions, real options and text within limits', () => {
@@ -139,6 +158,15 @@ describe('attempt server flow', () => {
     expect(json).not.toContain('secret')
   })
 
+  it('gives each attempt its own saved question order', async () => {
+    const { attemptId } = (await server.startAttempt('u1', 10, 'qz')) as { attemptId: string }
+    const order = fake.store.get(`quizAttempts/${attemptId}`)!.order as string[]
+    expect([...order].sort()).toEqual(['l', 'm', 'n', 's'])
+    const page = await server.readQuizPage('u1', 10, 'qz')
+    if (page.kind !== 'live') throw new Error(page.kind)
+    expect(page.attempt.questions.map((x) => x.id)).toEqual(order)
+  })
+
   it('autosaves cleaned answers and only for the owner', async () => {
     const { attemptId } = (await server.startAttempt('u1', 10, 'qz')) as { attemptId: string }
     expect(await server.saveAnswers('u1', attemptId, { s: 'b', m: ['x'] })).toMatchObject({ saved: true })
@@ -166,12 +194,15 @@ describe('attempt server flow', () => {
     })
     expect(fake.store.get('users/u1/years/2026-2027')).toMatchObject({ grade: 10 })
 
-    // Locked: starting again opens nothing, saving is refused, the page shows the review.
+    // Locked: starting again opens nothing, saving is refused, the page shows the numbers only.
     expect(await server.startAttempt('u1', 10, 'qz')).toEqual({ completed: true })
     expect(await server.saveAnswers('u1', attemptId, { s: 'a' })).toEqual({ closed: true })
     const page = await server.readQuizPage('u1', 10, 'qz')
-    expect(page.kind).toBe('review')
-    if (page.kind === 'review') expect(page.review.questions[0]).toMatchObject({ answer: 'b', correctOptionIds: ['b'] })
+    expect(page.kind).toBe('result')
+    if (page.kind === 'result') expect(page.result.outcome).toMatchObject({ correct: 3, pending: 1, scorePct: 100 })
+    // Nothing about individual questions or the right answers reaches the student.
+    const json = JSON.stringify(page) + JSON.stringify(await server.readOwnAttempt('u1', 'qz', attemptId))
+    for (const leak of ['questions', 'correctOptionIds', 'accepted', 'Inertia', 'Unit of force', 'secret']) expect(json).not.toContain(leak)
   })
 
   it('hands in the saved answers when time runs out while away', async () => {
@@ -182,11 +213,11 @@ describe('attempt server flow', () => {
     // Too late: answers sent now don't count, and the attempt ends at the deadline.
     expect(await server.saveAnswers('u1', attemptId, { s: 'a' })).toEqual({ closed: true })
     const page = await server.readQuizPage('u1', 10, 'qz')
-    expect(page.kind).toBe('review')
-    if (page.kind === 'review') {
-      expect(page.review.endedBy).toBe('time-up')
-      expect(page.review.timeSpentSec).toBe(600)
-      expect(page.review.outcome.correct).toBe(1)
+    expect(page.kind).toBe('result')
+    if (page.kind === 'result') {
+      expect(page.result.endedBy).toBe('time-up')
+      expect(page.result.timeSpentSec).toBe(600)
+      expect(page.result.outcome.correct).toBe(1)
     }
   })
 

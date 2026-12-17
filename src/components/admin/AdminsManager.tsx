@@ -1,6 +1,6 @@
 'use client'
 import { useT } from '@/components/LangProvider'
-import { ShieldCheck, UserPlus, X } from 'lucide-react'
+import { GraduationCap, ShieldCheck, UserPlus, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import { grantAdminAction, revokeAdminAction } from '@/app/admin/students/actions'
@@ -9,15 +9,18 @@ import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/Dialog'
 import { useToast } from '../ui/Toast'
 
-/** Who can open the admin panel. Only the main admin (ADMIN_EMAIL) can add or remove admins. */
-export function AdminsManager({ admins, canManage, selfEmail }: { admins: AdminRow[]; canManage: boolean; selfEmail: string }) {
+type Exit = 'student' | 'remove'
+
+/** Who can open the admin panel. Only the main admin (ADMIN_EMAIL) can add admins; any admin can
+ *  remove another added admin, or make them a student. Nobody can remove the main admin or themself. */
+export function AdminsManager({ admins, canAdd, selfEmail }: { admins: AdminRow[]; canAdd: boolean; selfEmail: string }) {
   const t = useT()
   const toast = useToast()
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [confirm, setConfirm] = useState<AdminRow | null>(null)
+  const [confirm, setConfirm] = useState<{ admin: AdminRow; exit: Exit } | null>(null)
   const [removing, setRemoving] = useState(false)
 
   async function add(e: FormEvent) {
@@ -37,13 +40,18 @@ export function AdminsManager({ admins, canManage, selfEmail }: { admins: AdminR
   }
 
   async function revoke() {
-    if (!confirm?.uid) return
+    if (!confirm?.admin.uid) return
+    const { admin, exit } = confirm
     setRemoving(true)
-    const res = await revokeAdminAction(confirm.uid)
+    const res = await revokeAdminAction(admin.uid, exit)
     setRemoving(false)
     setConfirm(null)
     if (!res.ok) return toast(res.error, 'error')
-    toast(t('{email} is no longer an admin.', { email: confirm.email }))
+    toast(
+      exit === 'student'
+        ? t('{email} is no longer an admin. Next time they sign in, they add their details and continue as a student.', { email: admin.email })
+        : t('{email} was removed.', { email: admin.email }),
+    )
     router.refresh()
   }
 
@@ -55,7 +63,7 @@ export function AdminsManager({ admins, canManage, selfEmail }: { admins: AdminR
         </h2>
         <p className="tools-card__lede">
           {t('Admins can do everything you can: edit quizzes, see every student and mark answers.')}
-          {canManage ? '' : ' Only the main admin can add or remove admins.'}
+          {canAdd ? '' : ` ${t('Only the main admin can add admins.')}`}
         </p>
       </div>
 
@@ -67,16 +75,21 @@ export function AdminsManager({ admins, canManage, selfEmail }: { admins: AdminR
               <span className="person__meta">{a.main ? t('Main admin') : t('Added by {who}', { who: a.grantedBy || t('an admin') })}</span>
             </span>
             {a.email === selfEmail && <span className="badge">{t('You')}</span>}
-            {canManage && !a.main && a.uid && (
-              <Button variant="ghost" size="sm" icon={<X size={15} aria-hidden="true" />} onClick={() => setConfirm(a)}>
-                Remove
-              </Button>
+            {!a.main && a.uid && a.email !== selfEmail && (
+              <span className="admins__actions">
+                <Button variant="ghost" size="sm" icon={<GraduationCap size={15} aria-hidden="true" />} onClick={() => setConfirm({ admin: a, exit: 'student' })}>
+                  Make student
+                </Button>
+                <Button variant="ghost" size="sm" icon={<X size={15} aria-hidden="true" />} onClick={() => setConfirm({ admin: a, exit: 'remove' })}>
+                  Remove
+                </Button>
+              </span>
             )}
           </li>
         ))}
       </ul>
 
-      {canManage && (
+      {canAdd && (
         <form className="admins__add" onSubmit={add} noValidate>
           <label className="notes-field admins__email">
             <span className="notes-field__label">{t('Add an admin by email')}</span>
@@ -109,14 +122,20 @@ export function AdminsManager({ admins, canManage, selfEmail }: { admins: AdminR
 
       <ConfirmDialog
         open={confirm !== null}
-        title={t('Remove {email} as admin?', { email: confirm?.email ?? '' })}
-        confirmLabel="Remove admin"
-        danger
+        title={
+          confirm?.exit === 'student'
+            ? t('Make {email} a student?', { email: confirm.admin.email })
+            : t('Remove {email}?', { email: confirm?.admin.email ?? '' })
+        }
+        confirmLabel={confirm?.exit === 'student' ? 'Make student' : 'Remove'}
+        danger={confirm?.exit === 'remove'}
         busy={removing}
         onConfirm={revoke}
         onCancel={() => setConfirm(null)}
       >
-        {t('They lose access to the admin panel right away. You can add them again later.')}
+        {confirm?.exit === 'student'
+          ? t('They lose access to the admin panel right away and are signed out. Next time they sign in with the same email, they add their name, grade and phone and use Tutor as a student.')
+          : t('They lose access to the admin panel right away and their sign-in account is deleted. They can’t sign in until someone adds them again.')}
       </ConfirmDialog>
     </section>
   )

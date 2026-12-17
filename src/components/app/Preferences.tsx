@@ -58,7 +58,7 @@ const readTheme = (): Theme => (document.documentElement.dataset.theme === 'dark
 
 function ThemeSwitch() {
   const t = useT()
-  // The theme lives on <html> (set by the server or the first-paint script), so read it from there.
+  // The theme lives on <html> (set by the server from the saved choice), so read it from there.
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => null)
 
   function toggle() {

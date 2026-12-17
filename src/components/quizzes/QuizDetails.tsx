@@ -21,7 +21,7 @@ export function QuizDetails({ quiz, serverNow, onClose }: { quiz: QuizListItem |
           <div className="qd__actions">
             {quiz.state === 'completed' ? (
               <ButtonLink href={`/app/quizzes/${quiz.id}`} variant="primary" size="lg" block>
-                {t('Review answers')}
+                {t('See results')}
               </ButtonLink>
             ) : quiz.state === 'in-progress' ? (
               <ButtonLink href={`/app/quizzes/${quiz.id}`} variant="primary" size="lg" block className="qd__start">

@@ -116,8 +116,8 @@ export function AttemptMarking({ review, student, guidance, canReopen, reopened,
         <section className="qr__summary panel" aria-label={t('Result')}>
           <ScoreRing pct={review.outcome.scorePct} />
           <div className="qr__summary-body">
-            <Tally review={review} />
-            <Facts review={review} />
+            <Tally result={review} />
+            <Facts result={review} />
           </div>
         </section>
 

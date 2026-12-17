@@ -5,9 +5,12 @@ import {
   attemptId as makeAttemptId,
   cleanAnswers,
   endOf,
+  inOrder,
   outcome,
+  shuffledOrder,
   toReviewQuestion,
   type Answers,
+  type AttemptResult,
   type AttemptReview,
   type LiveAttempt,
   type QuizHeader,
@@ -113,6 +116,8 @@ export async function startAttempt(uid: string, grade: Grade, quizId: string): P
       version: q.currentVersion,
       grade,
       round: resetCount + 1,
+      // This student's own question order (stable across reloads, different for each student and retake).
+      order: shuffledOrder(version.questions.map((x) => x.id), id),
       status: 'in_progress',
       startedAt: now,
       deadline,
@@ -235,15 +240,15 @@ export type QuizPageState =
   | { kind: 'unavailable' }
   | { kind: 'start'; quiz: QuizHeader }
   | { kind: 'live'; attempt: LiveAttempt }
-  | { kind: 'review'; review: AttemptReview }
+  | { kind: 'result'; result: AttemptResult }
 
-/** One of the student's own finished attempts (from the profile's activity list), even an older
- *  one from before the tutor reopened the quiz. Null for anything else. */
-export async function readOwnAttempt(uid: string, quizId: string, attemptId: string): Promise<AttemptReview | null> {
+/** The numbers of one of the student's own finished attempts (from the profile's activity list),
+ *  even an older one from before the tutor reopened the quiz. Null for anything else. */
+export async function readOwnAttempt(uid: string, quizId: string, attemptId: string): Promise<AttemptResult | null> {
   if (!ID.test(quizId) || !/^[A-Za-z0-9_-]{1,200}$/.test(attemptId)) return null
   const a = (await db().doc(`quizAttempts/${attemptId}`).get()).data()
   if (!a || a.uid !== uid || a.quizId !== quizId || a.status !== 'submitted') return null
-  return toReview(attemptId, a)
+  return toResult(attemptId, a)
 }
 
 export async function readQuizPage(uid: string, grade: Grade, quizId: string): Promise<QuizPageState> {
@@ -257,14 +262,14 @@ export async function readQuizPage(uid: string, grade: Grade, quizId: string): P
     if (!acceptsAnswers(Date.now(), ms(st.deadline))) await finishAttempt(uid, attemptId)
     const a = (await db().doc(`quizAttempts/${attemptId}`).get()).data()
     if (a && a.uid === uid) {
-      if (a.status === 'submitted') return { kind: 'review', review: await toReview(attemptId, a) }
+      if (a.status === 'submitted') return { kind: 'result', result: await toResult(attemptId, a) }
       const version = await readVersion(quizId, a.version)
       return {
         kind: 'live',
         attempt: {
           attemptId,
           quiz: version.header,
-          questions: version.public,
+          questions: inOrder(version.public, a.order),
           answers: cleanAnswers(version.public, a.answers),
           deadline: iso(a.deadline),
           serverNow: new Date().toISOString(),
@@ -276,22 +281,20 @@ export async function readQuizPage(uid: string, grade: Grade, quizId: string): P
   // A finished attempt stays viewable by its owner, even after moving up a grade.
   if (st?.state === 'completed' && attemptId) {
     const a = (await db().doc(`quizAttempts/${attemptId}`).get()).data()
-    if (a && a.uid === uid && a.status === 'submitted') return { kind: 'review', review: await toReview(attemptId, a) }
+    if (a && a.uid === uid && a.status === 'submitted') return { kind: 'result', result: await toResult(attemptId, a) }
   }
 
   if (!q || q.status !== 'published' || q.grade !== grade || typeof q.currentVersion !== 'number') return { kind: 'unavailable' }
   return { kind: 'start', quiz: (await readVersion(quizId, q.currentVersion)).header }
 }
 
-export async function toReview(attemptId: string, a: FirebaseFirestore.DocumentData): Promise<AttemptReview> {
+/** What a student gets back about a finished attempt: counts, points and times, nothing per question. */
+export async function toResult(attemptId: string, a: FirebaseFirestore.DocumentData): Promise<AttemptResult> {
   const version = await readVersion(a.quizId, a.version)
-  const answers = cleanAnswers(version.public, a.answers)
-  const results = (a.results ?? {}) as Record<string, never>
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
   return {
     attemptId,
     quiz: version.header,
-    questions: version.questions.map((q) => toReviewQuestion(q, answers[q.id], results[q.id])),
     outcome: {
       correct: num(a.correct),
       partial: num(a.partial),
@@ -308,4 +311,12 @@ export async function toReview(attemptId: string, a: FirebaseFirestore.DocumentD
     endedBy: a.endedBy === 'time-up' ? 'time-up' : 'submitted',
     timeSpentSec: num(a.timeSpentSec),
   }
+}
+
+/** The tutor's review: the result plus every question, answer and answer key. Admin pages only. */
+export async function toReview(attemptId: string, a: FirebaseFirestore.DocumentData): Promise<AttemptReview> {
+  const [result, version] = await Promise.all([toResult(attemptId, a), readVersion(a.quizId, a.version)])
+  const answers = cleanAnswers(version.public, a.answers)
+  const results = (a.results ?? {}) as Record<string, never>
+  return { ...result, questions: version.questions.map((q) => toReviewQuestion(q, answers[q.id], results[q.id])) }
 }

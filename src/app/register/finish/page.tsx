@@ -16,7 +16,7 @@ export default async function FinishRegistrationPage() {
   if (await hasStudentProfile(session.uid)) redirect('/app')
   const t = await getT()
   return (
-    <AuthLayout title="Finish your registration" intro={t('Your account ({email}) exists, but your profile wasn’t saved. Add your details to continue.', { email: session.email })}>
+    <AuthLayout title="Finish your registration" intro={t('Your account ({email}) doesn’t have a student profile yet. Add your details to continue.', { email: session.email })}>
       <RegisterForm mode="finish" />
     </AuthLayout>
   )
