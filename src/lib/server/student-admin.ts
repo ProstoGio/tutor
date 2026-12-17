@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { scheduleSchema, type Slot } from '../schedule'
 import { isSchoolYearId, schoolYearOf, type SchoolYearId } from '../school-year'
 import { adminAuth, db } from './firebase'
-import { adminEmail } from './session'
+import { adminEmail, mainAdminRevoked } from './session'
 
 /* The tutor's tools for one student (schedule, private notes, removal) and for co-admins.
    Every caller must have passed requireAdmin()/adminPage() first.
@@ -12,7 +12,8 @@ import { adminEmail } from './session'
    users/{uid}.schedule              weekly lessons — the student sees these
    users/{uid}/private/tutor         { firstLessonOn, yearStarts{yearId: day}, notes } — tutor only
    admins/{uid}                      { email, grantedBy, grantedAt } — extra admins (the main one is ADMIN_EMAIL)
-   The main admin adds admins; any admin can remove another added admin or make them a student. */
+   adminSettings/main                { revoked, by, at } — set when an admin removes the main admin
+   Every admin can add admins and remove any admin but themself, the main admin included. */
 
 export class StudentAdminError extends Error {}
 
@@ -126,8 +127,8 @@ export interface AdminRow {
 }
 
 export async function listAdmins(): Promise<AdminRow[]> {
-  const snap = await db().collection('admins').get()
-  const main = adminEmail()
+  const [snap, revoked] = await Promise.all([db().collection('admins').get(), mainAdminRevoked()])
+  const main = revoked ? null : adminEmail()
   const extra = snap.docs
     .map((d) => ({ uid: d.id, email: String(d.data().email ?? ''), main: false, grantedBy: String(d.data().grantedBy ?? ''), grantedAt: iso(d.data().grantedAt) }))
     .sort((a, b) => (a.grantedAt ?? '').localeCompare(b.grantedAt ?? ''))
@@ -138,12 +139,21 @@ const emailSchema = z.string().trim().toLowerCase().email('Enter an email addres
 
 /** Gives admin rights to the account with this email, creating a password-less sign-in account if
  *  there is none (they set a password with "Forgot password"). Student accounts are refused, so a
- *  student's data never mixes with an admin's. Only the main admin may call this. */
+ *  student's data never mixes with an admin's. Adding the main admin's address again (after it was
+ *  removed) gives it back its access. */
 export async function grantAdmin(rawEmail: unknown, actor: string): Promise<{ email: string; created: boolean }> {
   const parsed = emailSchema.safeParse(rawEmail)
   if (!parsed.success) throw new StudentAdminError(parsed.error.issues[0]?.message ?? 'Enter an email address')
   const email = parsed.data
-  if (email === adminEmail()) throw new StudentAdminError('That’s already the main admin.')
+  if (email === adminEmail()) {
+    const ref = db().doc('adminSettings/main')
+    await db().runTransaction(async (tx) => {
+      if ((await tx.get(ref)).data()?.revoked !== true) throw new StudentAdminError('That’s already the main admin.')
+      tx.set(ref, { revoked: false, by: actor, at: FieldValue.serverTimestamp() })
+      audit(tx, { action: 'admin.restoreMain', actor, target: 'adminSettings/main', after: { email } })
+    })
+    return { email, created: false }
+  }
 
   const auth = await adminAuth()
   let uid: string
@@ -171,15 +181,17 @@ export async function grantAdmin(rawEmail: unknown, actor: string): Promise<{ em
  *  their student details and use Tutor as a student; 'remove' deletes the sign-in account too. */
 export type AdminExit = 'student' | 'remove'
 
-/** Takes away an added admin's rights. Any admin may do this to another added admin; nobody can do
- *  it to themself or to the main admin (ADMIN_EMAIL lives in the server settings, not in admins/). */
+/** Takes away an admin's rights. Any admin may do this to any other admin, the main admin included
+ *  (uid 'main': its address lives in the server settings, so its access is switched off instead and
+ *  it can only be removed, not made a student). Nobody can do it to themself. */
 export async function revokeAdmin(uid: unknown, exit: unknown, actor: string, actorUid: string): Promise<{ email: string }> {
+  if (uid === 'main') return revokeMainAdmin(exit, actor)
   if (typeof uid !== 'string' || !UID.test(uid)) throw new StudentAdminError('Unknown admin')
   if (exit !== 'student' && exit !== 'remove') throw new StudentAdminError('Choose what happens to this account.')
   if (uid === actorUid) throw new StudentAdminError('You can’t remove your own admin rights.')
   const auth = await adminAuth()
   const account = await auth.getUser(uid).catch(() => null)
-  if (account?.email && account.email.toLowerCase() === adminEmail()) throw new StudentAdminError('The main admin can’t be removed here.')
+  if (account?.email && account.email.toLowerCase() === adminEmail()) return revokeMainAdmin(exit, actor)
 
   const ref = db().doc(`admins/${uid}`)
   let email = ''
@@ -195,6 +207,27 @@ export async function revokeAdmin(uid: unknown, exit: unknown, actor: string, ac
     // Either way their open sessions end now, not at the next request's check.
     if (exit === 'remove') await auth.deleteUser(uid)
     else await auth.revokeRefreshTokens(uid)
+  } catch (error) {
+    if ((error as { code?: string }).code !== 'auth/user-not-found') throw error
+  }
+  return { email }
+}
+
+async function revokeMainAdmin(exit: unknown, actor: string): Promise<{ email: string }> {
+  const email = adminEmail()
+  if (!email) throw new StudentAdminError('Unknown admin')
+  if (actor.toLowerCase() === email) throw new StudentAdminError('You can’t remove your own admin rights.')
+  if (exit !== 'remove') throw new StudentAdminError('The main admin can’t become a student. Remove their access instead.')
+  const ref = db().doc('adminSettings/main')
+  await db().runTransaction(async (tx) => {
+    if ((await tx.get(ref)).data()?.revoked === true) throw new StudentAdminError('This person is no longer an admin.')
+    tx.set(ref, { revoked: true, by: actor, at: FieldValue.serverTimestamp() })
+    audit(tx, { action: 'admin.revokeMain', actor, target: 'adminSettings/main', before: { email } })
+  })
+  // Their sign-in account stays (adding the address again restores access); open sessions end now.
+  try {
+    const auth = await adminAuth()
+    await auth.revokeRefreshTokens((await auth.getUserByEmail(email)).uid)
   } catch (error) {
     if ((error as { code?: string }).code !== 'auth/user-not-found') throw error
   }

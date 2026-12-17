@@ -11,6 +11,7 @@ import { Alert } from '../ui/State'
 
 const sessionErrors: Record<string, string> = {
   'admin-unverified': 'This admin address isn’t verified yet. Run npm run setup-admin, then try again.',
+  'admin-removed': 'This admin account’s access was removed. Another admin can give it back by adding this email again.',
   'not-configured': 'Tutor isn’t connected to its database yet. The site owner needs to finish setup.',
   stale: 'Your sign-in took too long. Try again.',
 }

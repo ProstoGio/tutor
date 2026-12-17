@@ -11,9 +11,10 @@ import { useToast } from '../ui/Toast'
 
 type Exit = 'student' | 'remove'
 
-/** Who can open the admin panel. Only the main admin (ADMIN_EMAIL) can add admins; any admin can
- *  remove another added admin, or make them a student. Nobody can remove the main admin or themself. */
-export function AdminsManager({ admins, canAdd, selfEmail }: { admins: AdminRow[]; canAdd: boolean; selfEmail: string }) {
+/** Who can open the admin panel. Every admin can add admins and remove any admin but themself.
+ *  Added admins can also be made students; the main admin (from the server settings) can only lose
+ *  access, and adding its email again gives the access back. */
+export function AdminsManager({ admins, selfEmail }: { admins: AdminRow[]; selfEmail: string }) {
   const t = useT()
   const toast = useToast()
   const router = useRouter()
@@ -40,10 +41,10 @@ export function AdminsManager({ admins, canAdd, selfEmail }: { admins: AdminRow[
   }
 
   async function revoke() {
-    if (!confirm?.admin.uid) return
+    if (!confirm) return
     const { admin, exit } = confirm
     setRemoving(true)
-    const res = await revokeAdminAction(admin.uid, exit)
+    const res = await revokeAdminAction(admin.main ? 'main' : admin.uid, exit)
     setRemoving(false)
     setConfirm(null)
     if (!res.ok) return toast(res.error, 'error')
@@ -63,7 +64,6 @@ export function AdminsManager({ admins, canAdd, selfEmail }: { admins: AdminRow[
         </h2>
         <p className="tools-card__lede">
           {t('Admins can do everything you can: edit quizzes, see every student and mark answers.')}
-          {canAdd ? '' : ` ${t('Only the main admin can add admins.')}`}
         </p>
       </div>
 
@@ -75,6 +75,13 @@ export function AdminsManager({ admins, canAdd, selfEmail }: { admins: AdminRow[
               <span className="person__meta">{a.main ? t('Main admin') : t('Added by {who}', { who: a.grantedBy || t('an admin') })}</span>
             </span>
             {a.email === selfEmail && <span className="badge">{t('You')}</span>}
+            {a.main && a.email !== selfEmail && (
+              <span className="admins__actions">
+                <Button variant="ghost" size="sm" icon={<X size={15} aria-hidden="true" />} onClick={() => setConfirm({ admin: a, exit: 'remove' })}>
+                  Remove
+                </Button>
+              </span>
+            )}
             {!a.main && a.uid && a.email !== selfEmail && (
               <span className="admins__actions">
                 <Button variant="ghost" size="sm" icon={<GraduationCap size={15} aria-hidden="true" />} onClick={() => setConfirm({ admin: a, exit: 'student' })}>
@@ -89,36 +96,34 @@ export function AdminsManager({ admins, canAdd, selfEmail }: { admins: AdminRow[
         ))}
       </ul>
 
-      {canAdd && (
-        <form className="admins__add" onSubmit={add} noValidate>
-          <label className="notes-field admins__email">
-            <span className="notes-field__label">{t('Add an admin by email')}</span>
-            <input
-              className="input"
-              type="email"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="name@example.com"
-              value={email}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? 'admins-error' : 'admins-hint'}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            {error ? (
-              <span className="tools-card__error" id="admins-error" role="alert">
-                {t(error)}
-              </span>
-            ) : (
-              <span className="notes-field__hint" id="admins-hint">
-                {t('Use an email that isn’t a student account. Without an account yet, they set a password with “Forgot password”.')}
-              </span>
-            )}
-          </label>
-          <Button type="submit" variant="primary" icon={<UserPlus size={16} aria-hidden="true" />} loading={busy} loadingText="Adding…" disabled={!email.trim()}>
-            Add admin
-          </Button>
-        </form>
-      )}
+      <form className="admins__add" onSubmit={add} noValidate>
+        <label className="notes-field admins__email">
+          <span className="notes-field__label">{t('Add an admin by email')}</span>
+          <input
+            className="input"
+            type="email"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="name@example.com"
+            value={email}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'admins-error' : 'admins-hint'}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          {error ? (
+            <span className="tools-card__error" id="admins-error" role="alert">
+              {t(error)}
+            </span>
+          ) : (
+            <span className="notes-field__hint" id="admins-hint">
+              {t('Use an email that isn’t a student account. Without an account yet, they set a password with “Forgot password”.')}
+            </span>
+          )}
+        </label>
+        <Button type="submit" variant="primary" icon={<UserPlus size={16} aria-hidden="true" />} loading={busy} loadingText="Adding…" disabled={!email.trim()}>
+          Add admin
+        </Button>
+      </form>
 
       <ConfirmDialog
         open={confirm !== null}
@@ -133,7 +138,9 @@ export function AdminsManager({ admins, canAdd, selfEmail }: { admins: AdminRow[
         onConfirm={revoke}
         onCancel={() => setConfirm(null)}
       >
-        {confirm?.exit === 'student'
+        {confirm?.admin.main
+          ? t('They lose access to the admin panel right away and are signed out. Their sign-in account stays: adding {email} as an admin again gives the access back.', { email: confirm.admin.email })
+          : confirm?.exit === 'student'
           ? t('They lose access to the admin panel right away and are signed out. Next time they sign in with the same email, they add their name, grade and phone and use Tutor as a student.')
           : t('They lose access to the admin panel right away and their sign-in account is deleted. They can’t sign in until someone adds them again.')}
       </ConfirmDialog>

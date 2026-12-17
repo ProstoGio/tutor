@@ -51,6 +51,7 @@ export function fakeFirestore(initial: Record<string, Data> = {}) {
           (d: Data) => (op === '==' ? d[field] === value : op === '>' ? (d[field] as number) > (value as number) : true),
         ]),
       limit: () => collectionRef(path, filters),
+      select: () => collectionRef(path, filters),
     }
   }
 

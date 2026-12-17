@@ -64,3 +64,60 @@ export async function missingImages(ids: string[]): Promise<string[]> {
   const snaps = await db().getAll(...unique.map((id) => db().doc(`questionImages/${id}`)), { fieldMask: ['type'] })
   return unique.filter((_, i) => !snaps[i].exists)
 }
+
+/* ---------- cleanup: a picture lives exactly as long as a quiz uses it ---------- */
+
+const imageIdsIn = (questions: unknown): string[] =>
+  Array.isArray(questions)
+    ? questions.flatMap((q) => {
+        const id = (q as { image?: { id?: unknown } } | null)?.image?.id
+        return typeof id === 'string' && IMAGE_ID.test(id) ? [id] : []
+      })
+    : []
+
+/** Every picture a quiz still uses: in its working draft or in any version students have seen. */
+export async function quizImageIds(quizId: string): Promise<Set<string>> {
+  const ref = db().doc(`quizzes/${quizId}`)
+  const [draft, versions] = await Promise.all([ref.collection('private').doc('draft').get(), ref.collection('versions').get()])
+  return new Set([...imageIdsIn(draft.data()?.quiz?.questions), ...versions.docs.flatMap((v) => imageIdsIn(v.data().questions))])
+}
+
+/** The pictures in a quiz's saved draft right now (read before saving a new draft). */
+export async function draftImageIds(quizId: string): Promise<string[]> {
+  return imageIdsIn((await db().doc(`quizzes/${quizId}/private/draft`).get()).data()?.quiz?.questions)
+}
+
+export async function deleteImages(ids: Iterable<string>): Promise<number> {
+  const list = [...new Set(ids)].filter((id) => IMAGE_ID.test(id))
+  for (let i = 0; i < list.length; i += 400) {
+    const batch = db().batch()
+    for (const id of list.slice(i, i + 400)) batch.delete(db().doc(`questionImages/${id}`))
+    await batch.commit()
+  }
+  return list.length
+}
+
+/** After a save: pictures that were in the old draft, aren't in the new one and were never in a
+ *  published version are deleted now. (Published ones stay: past attempts still show them.) */
+export async function pruneQuizImages(quizId: string, before: string[]): Promise<number> {
+  if (!before.length) return 0
+  const used = await quizImageIds(quizId)
+  return deleteImages(before.filter((id) => !used.has(id)))
+}
+
+/** Daily: deletes pictures no quiz uses any more, such as one uploaded and then removed before the
+ *  quiz was ever saved, or left behind by a closed tab. Recent uploads are kept, since they may
+ *  belong to a quiz someone is still writing. */
+export async function sweepImages(now = Date.now(), keepMs = 24 * 3600_000): Promise<{ checked: number; deleted: number }> {
+  const quizzes = await db().collection('quizzes').get()
+  const used = new Set<string>()
+  for (const q of quizzes.docs) for (const id of await quizImageIds(q.id)) used.add(id)
+
+  const images = await db().collection('questionImages').select('uploadedAt').get()
+  const stale = images.docs.filter((d) => {
+    const at = d.data().uploadedAt
+    const ms = at && typeof at.toMillis === 'function' ? at.toMillis() : 0
+    return !used.has(d.id) && now - ms > keepMs
+  })
+  return { checked: images.docs.length, deleted: await deleteImages(stale.map((d) => d.id)) }
+}

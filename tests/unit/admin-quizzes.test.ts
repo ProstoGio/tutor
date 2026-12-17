@@ -105,12 +105,29 @@ describe('archive and delete', () => {
     expect(await setQuizArchived(d.id, false, 'admin')).toBe('draft')
   })
 
-  it('deletes an unattempted quiz with its versions and frees its number', async () => {
-    const a = await saveQuiz(null, quiz({ number: 9 }), 'admin', true)
+  it('deletes an unattempted quiz with its versions, pictures and number', async () => {
+    const pic = { id: 'img_abcdefghijklmnopqrstuvwx', w: 10, h: 10, alt: '' }
+    fake.store.set(`questionImages/${pic.id}`, { type: 'image/png' })
+    fake.store.set('questionImages/img_someoneelsesquizpicture1', { type: 'image/png' })
+    const a = await saveQuiz(null, quiz({ number: 9, questions: [{ ...question, image: pic }] }), 'admin', true)
     await deleteQuiz(a.id, 'admin')
     expect([...fake.store.keys()].some((k) => k.startsWith(`quizzes/${a.id}`))).toBe(false)
+    expect(fake.store.has(`questionImages/${pic.id}`)).toBe(false)
+    expect(fake.store.has('questionImages/img_someoneelsesquizpicture1')).toBe(true)
     expect(fake.store.has('quizNumbers/9')).toBe(false)
     expect(await listAdminQuizzes()).toEqual([])
+  })
+
+  it('deletes a picture taken out of a draft, but keeps one a published version shows', async () => {
+    const p1 = { id: 'img_firstpicturefirstpicture', w: 10, h: 10, alt: '' }
+    const p2 = { id: 'img_secondpicturesecondpict', w: 10, h: 10, alt: '' }
+    fake.store.set(`questionImages/${p1.id}`, { type: 'image/png' })
+    fake.store.set(`questionImages/${p2.id}`, { type: 'image/png' })
+    const a = await saveQuiz(null, quiz({ questions: [{ ...question, image: p1 }] }), 'admin', true)
+    await saveQuiz(a.id, quiz({ questions: [{ ...question, image: p2 }] }), 'admin', false)
+    expect(fake.store.has(`questionImages/${p1.id}`)).toBe(true) // students saw it in version 1
+    await saveQuiz(a.id, quiz({ questions: [question] }), 'admin', false)
+    expect(fake.store.has(`questionImages/${p2.id}`)).toBe(false) // never published
   })
 
   it('refuses to delete a quiz students have attempted', async () => {

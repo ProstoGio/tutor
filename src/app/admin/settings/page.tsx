@@ -23,7 +23,7 @@ export default async function SettingsPage() {
           <p className="admin__lede">{t('Changes apply to every student’s calendar and are recorded in the audit log.')}</p>
         </Reveal>
         <CalendarSettingsForm initial={settings} yearId={currentSchoolYear(now)} today={tbilisiDay(now)} />
-        <AdminsManager admins={admins} canAdd={session.isMainAdmin} selfEmail={session.email.toLowerCase()} />
+        <AdminsManager admins={admins} selfEmail={session.email.toLowerCase()} />
       </div>
     </main>
   )

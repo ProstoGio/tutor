@@ -15,7 +15,7 @@ export interface Session {
   email: string
   emailVerified: boolean
   isAdmin: boolean
-  /** The ADMIN_EMAIL account: only it can add or remove other admins. */
+  /** The ADMIN_EMAIL account (unless another admin removed its access). */
   isMainAdmin: boolean
 }
 
@@ -31,9 +31,15 @@ export function isAdminIdentity(email: string | undefined, emailVerified: boolea
   return Boolean(admin && email && emailVerified && email.toLowerCase() === admin)
 }
 
-/** The main admin, or an account the main admin added (admins/{uid}, written only by the server). */
+/** Another admin can take the main admin's access away: adminSettings/main { revoked: true }
+ *  (written only by the server). Adding the ADMIN_EMAIL address again as an admin gives it back. */
+export async function mainAdminRevoked(): Promise<boolean> {
+  return (await db().doc('adminSettings/main').get()).data()?.revoked === true
+}
+
+/** The main admin (unless removed), or an account an admin added (admins/{uid}, written only by the server). */
 export async function isAdminUser(uid: string, email: string | undefined, emailVerified: boolean | undefined): Promise<boolean> {
-  if (isAdminIdentity(email, emailVerified)) return true
+  if (isAdminIdentity(email, emailVerified)) return !(await mainAdminRevoked())
   return (await db().doc(`admins/${uid}`).get()).exists
 }
 
@@ -47,8 +53,8 @@ export const getSession = cache(async function getSession(): Promise<Session | n
     const decoded = await (await adminAuth()).verifySessionCookie(value, true)
     const email = decoded.email ?? ''
     const emailVerified = decoded.email_verified === true
-    const isMainAdmin = isAdminIdentity(email, emailVerified)
-    const isAdmin = isMainAdmin || (await isAdminUser(decoded.uid, email, emailVerified))
+    const isAdmin = await isAdminUser(decoded.uid, email, emailVerified)
+    const isMainAdmin = isAdmin && isAdminIdentity(email, emailVerified)
     return { uid: decoded.uid, email, emailVerified, isAdmin, isMainAdmin }
   } catch {
     return null

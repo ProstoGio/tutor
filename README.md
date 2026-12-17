@@ -33,7 +33,7 @@ Copy `.env.example` to `.env.local` and fill it in. Never commit `.env.local`.
 | `NEXT_PUBLIC_FIREBASE_API_KEY`, `…_AUTH_DOMAIN`, `…_PROJECT_ID` | browser | Firebase web config; public by design. |
 | `ADMIN_EMAIL` | server | The one admin account. |
 | `NEXT_PUBLIC_SITE_URL` | both | Used in password-reset and verification links. |
-| `CRON_SECRET` | server | Protects the daily school-year job. `openssl rand -hex 32`. |
+| `CRON_SECRET` | server | Protects the daily job (`/api/cron/daily`). It deletes quiz pictures no quiz uses; it does not yet move grades up on 1 September. `openssl rand -hex 32`. |
 
 On Vercel, `FIREBASE_SERVICE_ACCOUNT`, `ADMIN_EMAIL` and `CRON_SECRET` go to **Production only**: Preview
 deployments then show the "Setup needed" page instead of touching live student data. A second Firebase project

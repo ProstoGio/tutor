@@ -666,8 +666,10 @@
 .ring__center {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-content: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   text-align: center;
 }
 
@@ -679,7 +681,7 @@
 }
 
 .ring__label {
-  max-width: 72%;
+  max-width: 6.5rem;
   margin-top: var(--s-1);
   color: var(--graphite);
   font-size: var(--t-xs);

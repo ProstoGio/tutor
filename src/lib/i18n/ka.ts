@@ -767,4 +767,9 @@ export const ka: Record<string, string> = {
   "Use a JPEG, PNG or WebP picture.": "გამოიყენე JPEG, PNG ან WebP სურათი.",
   "That picture couldn’t be read. Try another one.": "სურათი ვერ წავიკითხეთ. სცადე სხვა.",
   "A picture in this quiz didn’t finish uploading. Remove it and add it again.": "ამ ქვიზში ერთი სურათი ბოლომდე ვერ აიტვირთა. წაშალე და თავიდან დაამატე.",
+  "{lessons} · {students}": "{lessons} · {students}",
+  "Students at {time}": "მოსწავლეები, {time}",
+  "They lose access to the admin panel right away and are signed out. Their sign-in account stays: adding {email} as an admin again gives the access back.": "ადმინის პანელზე წვდომას მაშინვე დაკარგავს და სისტემიდან გამოვა. ანგარიში დარჩება: თუ {email}-ს ისევ ადმინად დაამატებ, წვდომა დაუბრუნდება.",
+  "The main admin can’t become a student. Remove their access instead.": "მთავარი ადმინი მოსწავლე ვერ გახდება. სანაცვლოდ მოუხსენი წვდომა.",
+  "This admin account’s access was removed. Another admin can give it back by adding this email again.": "ამ ადმინის ანგარიშს წვდომა მოეხსნა. სხვა ადმინს შეუძლია დააბრუნოს — ამ ელფოსტის ხელახლა დამატებით.",
 }

@@ -37,7 +37,10 @@ const auth = {
   revokeRefreshTokens: vi.fn(async () => {}),
 }
 vi.mock('@/lib/server/firebase', () => ({ db: () => fake, adminAuth: async () => auth }))
-vi.mock('@/lib/server/session', () => ({ adminEmail: () => 'main@example.com' }))
+vi.mock('@/lib/server/session', () => ({
+  adminEmail: () => 'main@example.com',
+  mainAdminRevoked: async () => (await fake.doc('adminSettings/main').get()).data()?.revoked === true,
+}))
 const admin = await import('@/lib/server/student-admin')
 
 describe('student tools', () => {
@@ -93,16 +96,28 @@ describe('student tools', () => {
     await expect(admin.revokeAdmin('mainUid', 'student', 'main@example.com', 'mainUid')).rejects.toThrow('your own')
   })
 
-  it('lets an added admin remove another, but never the main admin', async () => {
+  it('lets any admin remove another, the main admin included, and add it back', async () => {
     fake.store.set('admins/a2', { email: 'a2@example.com' })
-    fake.store.set('admins/mainUid', { email: 'main@example.com' })
     expect(await admin.revokeAdmin('a2', 'remove', 'a1@example.com', 'a1')).toEqual({ email: 'a2@example.com' })
     expect(fake.store.get('admins/a2')).toBeUndefined()
     expect(auth.deleteUser).toHaveBeenCalledWith('a2')
     expect([...fake.store.values()].some((v) => v.action === 'admin.remove' && v.actor === 'a1@example.com')).toBe(true)
-
-    await expect(admin.revokeAdmin('mainUid', 'remove', 'a1@example.com', 'a1')).rejects.toThrow('main admin')
     await expect(admin.revokeAdmin('a2', 'remove', 'a1@example.com', 'a1')).rejects.toThrow('no longer an admin')
     await expect(admin.revokeAdmin('a3', 'delete-everything', 'a1@example.com', 'a1')).rejects.toThrow('Choose')
+
+    // The main admin: access switched off (account kept), never turned into a student, never by itself.
+    auth.getUserByEmail.mockResolvedValue({ uid: 'mainUid' })
+    await expect(admin.revokeAdmin('main', 'student', 'a1@example.com', 'a1')).rejects.toThrow('can’t become a student')
+    await expect(admin.revokeAdmin('main', 'remove', 'main@example.com', 'mainUid')).rejects.toThrow('your own')
+    expect(await admin.revokeAdmin('main', 'remove', 'a1@example.com', 'a1')).toEqual({ email: 'main@example.com' })
+    expect(fake.store.get('adminSettings/main')).toMatchObject({ revoked: true, by: 'a1@example.com' })
+    expect(auth.revokeRefreshTokens).toHaveBeenCalledWith('mainUid')
+    expect(auth.deleteUser).not.toHaveBeenCalledWith('mainUid')
+    expect((await admin.listAdmins()).some((a) => a.main)).toBe(false)
+
+    expect(await admin.grantAdmin('Main@Example.com', 'a1@example.com')).toEqual({ email: 'main@example.com', created: false })
+    expect(fake.store.get('adminSettings/main')).toMatchObject({ revoked: false })
+    expect((await admin.listAdmins())[0]).toMatchObject({ main: true, email: 'main@example.com' })
+    await expect(admin.grantAdmin('main@example.com', 'a1@example.com')).rejects.toThrow('already the main admin')
   })
 })

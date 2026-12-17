@@ -21,8 +21,12 @@
 .site-nav {
   display: flex;
   gap: var(--s-1);
-  margin-inline: auto;
   font-size: var(--t-sm);
+}
+
+/* One link: it sits beside the logo, and the account buttons keep the right edge. */
+.site-header__cta {
+  margin-left: auto;
 }
 
 .site-nav a {
@@ -49,10 +53,6 @@
 @media (max-width: 720px) {
   .site-nav {
     display: none;
-  }
-
-  .site-header__inner {
-    justify-content: space-between;
   }
 
   .site-header__cta .btn--ghost {

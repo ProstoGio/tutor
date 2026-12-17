@@ -2,7 +2,8 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { db } from './firebase'
-import { missingImages } from './images'
+import { draftImageIds, missingImages, pruneQuizImages, quizImageIds } from './images'
+import { logError } from './http'
 import {
   emptyQuiz,
   fingerprint,
@@ -206,7 +207,8 @@ export async function saveQuiz(idOrNull: string | null, input: EditorQuiz, actor
   }
 
   const ref = idOrNull ? db().doc(`quizzes/${idOrNull}`) : db().collection('quizzes').doc()
-  return db().runTransaction(async (tx) => {
+  const imagesBefore = idOrNull ? await draftImageIds(idOrNull) : []
+  const result = await db().runTransaction(async (tx) => {
     const snap = await tx.get(ref)
     if (idOrNull && !snap.exists) throw new QuizError('This quiz was deleted.')
     const cur = snap.data() ?? {}
@@ -283,6 +285,9 @@ export async function saveQuiz(idOrNull: string | null, input: EditorQuiz, actor
     }
     return { id: ref.id, number: claim.number, status, version, published: publish }
   })
+  // Pictures taken out of the quiz (and never published) go now; the daily sweep catches the rest.
+  await pruneQuizImages(ref.id, imagesBefore).catch((error) => logError('quiz: prune images', error))
+  return result
 }
 
 /** Archived quizzes disappear for students; attempts and versions stay. Unarchiving republishes. */
@@ -304,24 +309,26 @@ export async function setQuizArchived(id: string, archived: boolean, actor: stri
   })
 }
 
-/** Deletes a quiz nobody has attempted. Quizzes with attempts can only be archived (history stays). */
+/** Deletes a quiz nobody has attempted, with its versions, draft and pictures. Quizzes with
+ *  attempts can only be archived (their history stays, pictures included). */
 export async function deleteQuiz(id: string, actor: string): Promise<void> {
   if (!validId(id)) throw new QuizError('Unknown quiz')
   const ref = db().doc(`quizzes/${id}`)
-  const versions = await ref.collection('versions').listDocuments()
+  const [versions, images] = await Promise.all([ref.collection('versions').listDocuments(), quizImageIds(id)])
   await db().runTransaction(async (tx) => {
     const d = (await tx.get(ref)).data()
     if (!d) return
     if (Number(d.attemptCount ?? 0) > 0) throw new QuizError('Students have attempted this quiz, so it can only be archived.')
     for (const v of versions) tx.delete(v)
     tx.delete(ref.collection('private').doc('draft'))
+    for (const img of images) tx.delete(db().doc(`questionImages/${img}`))
     if (typeof d.number === 'number') tx.delete(db().doc(`quizNumbers/${d.number}`))
     tx.delete(ref)
     tx.create(db().collection('adminAuditLogs').doc(), {
       action: 'quiz.delete',
       actor,
       target: `quizzes/${id}`,
-      before: { number: d.number ?? null, status: d.status ?? null },
+      before: { number: d.number ?? null, status: d.status ?? null, pictures: images.size },
       at: FieldValue.serverTimestamp(),
     })
   })

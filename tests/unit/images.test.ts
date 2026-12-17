@@ -55,3 +55,32 @@ describe('question pictures', () => {
     if (!draft.ok) expect(draft.issues.some((i) => i.where === pictureOnly.id)).toBe(true)
   })
 })
+
+describe('picture cleanup', () => {
+  const img = (n: number) => `img_${String(n).padStart(24, 'x')}`
+  const q = (id: string, image?: string) => ({ id, type: 'long', prompt: 'p', points: 1, ...(image ? { image: { id: image, w: 1, h: 1, alt: '' } } : {}) })
+  const stored = (ms: number) => ({ type: 'image/png', uploadedAt: { toMillis: () => ms } })
+  const NOW = 10 * 24 * 3600_000
+
+  it('keeps published and drafted pictures, deletes the rest', async () => {
+    fake = fakeFirestore({
+      'quizzes/a': { status: 'published' },
+      'quizzes/a/private/draft': { quiz: { questions: [q('1', img(1))] } },
+      'quizzes/a/versions/1': { questions: [q('1', img(2))] },
+      [`questionImages/${img(1)}`]: stored(0),
+      [`questionImages/${img(2)}`]: stored(0),
+      [`questionImages/${img(3)}`]: stored(0), // removed before saving, long ago
+      [`questionImages/${img(4)}`]: stored(NOW - 3600_000), // uploaded an hour ago: someone may be writing
+    })
+    expect([...(await images.quizImageIds('a'))].sort()).toEqual([img(1), img(2)])
+    expect(await images.sweepImages(NOW)).toEqual({ checked: 4, deleted: 1 })
+    expect(fake.store.has(`questionImages/${img(3)}`)).toBe(false)
+    expect(fake.store.has(`questionImages/${img(4)}`)).toBe(true)
+
+    // A picture dropped from the draft goes at once unless a published version still shows it.
+    fake.store.set('quizzes/a/private/draft', { quiz: { questions: [q('1')] } })
+    expect(await images.pruneQuizImages('a', [img(1), img(2)])).toBe(1)
+    expect(fake.store.has(`questionImages/${img(1)}`)).toBe(false)
+    expect(fake.store.has(`questionImages/${img(2)}`)).toBe(true)
+  })
+})

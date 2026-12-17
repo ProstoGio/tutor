@@ -6,7 +6,7 @@ import { StudentAvatar } from '@/components/brand'
 import { GlowCard } from '@/components/motion/GlowCard'
 import { Reveal, RevealGroup, RevealItem } from '@/components/motion/Reveal'
 import { formatDayLong, formatMonthDay, plural } from '@/lib/activity'
-import { lessonState, lessonsOn, tbilisiMinutes, WEEKDAYS } from '@/lib/schedule'
+import { lessonGroups, lessonState, tbilisiMinutes, WEEKDAYS } from '@/lib/schedule'
 import { currentSchoolYear, GRADES, schoolYearLabel, tbilisiDay, weekdayMon0 } from '@/lib/school-year'
 import { listStudents } from '@/lib/server/admin'
 import { countMarkingQueue } from '@/lib/server/admin-attempts'
@@ -25,7 +25,8 @@ export default async function AdminHome() {
   const byGrade = GRADES.map((g) => ({ grade: g, count: students.filter((s) => s.grade === g).length }))
   const maxGrade = Math.max(1, ...byGrade.map((g) => g.count))
   const today = tbilisiDay()
-  const lessons = lessonsOn(students, today)
+  const groups = lessonGroups(students, today)
+  const studentsToday = groups.reduce((n, g) => n + g.people.length, 0)
   const nowMin = tbilisiMinutes()
 
   return (
@@ -81,36 +82,42 @@ export default async function AdminHome() {
                 <h2 className="admin-card__title">{t('Today’s lessons')}</h2>
                 <p className="today__date">{formatDayLong(today, lang)}</p>
               </div>
-              {lessons.length > 0 && (
+              {groups.length > 0 && (
                 <p className="today__count">
-                  {plural(lessons.length, 'lesson', 'lessons', lang)}
+                  {t('{lessons} · {students}', { lessons: plural(groups.length, 'lesson', 'lessons', lang), students: plural(studentsToday, 'student', 'students', lang) })}
                 </p>
               )}
             </div>
-            {lessons.length === 0 ? (
+            {groups.length === 0 ? (
               <p className="admin-empty">
                 {t('No lessons on {day}. Add lesson times on a student’s page and they show up here on the right days.', { day: t(WEEKDAYS[weekdayMon0(today)]) })}
               </p>
             ) : (
               <ol className="today__list">
-                {lessons.map(({ person, slot }) => {
-                  const state = lessonState(slot, nowMin)
+                {groups.map((g) => {
+                  const state = lessonState({ weekday: weekdayMon0(today), start: g.start, end: g.end }, nowMin)
                   return (
-                    <li key={`${person.uid}-${slot.start}`} className="today__item" data-state={state}>
-                      <Link href={`/admin/students/${person.uid}`} className="today__row">
+                    <li key={`${g.start}-${g.end}`} className="today__slot" data-state={state}>
+                      <div className="today__when">
                         <span className="today__time num">
-                          {slot.start}
-                          <span className="today__end">–{slot.end}</span>
-                        </span>
-                        <span className="person__text">
-                          <span className="person__name">
-                            {person.name} {person.surname}
-                          </span>
-                          <span className="person__meta">{t('Grade {n}', { n: person.grade })}</span>
+                          {g.start}
+                          <span className="today__end">–{g.end}</span>
                         </span>
                         {state === 'now' && <span className="badge badge--green">{t('Now')}</span>}
                         {state === 'done' && <span className="badge">{t('Done')}</span>}
-                      </Link>
+                      </div>
+                      <ul className="today__people" aria-label={t('Students at {time}', { time: `${g.start}–${g.end}` })}>
+                        {g.people.map((p) => (
+                          <li key={p.uid}>
+                            <Link href={`/admin/students/${p.uid}`} className="today__person" title={`${p.name} ${p.surname}`}>
+                              <span className="today__name">
+                                {p.name} {p.surname}
+                              </span>
+                              <span className="today__grade">{t('Grade {n}', { n: p.grade })}</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
                     </li>
                   )
                 })}
@@ -156,7 +163,7 @@ export default async function AdminHome() {
                       <Link href={`/admin/students/${s.uid}`} className="person">
                         <StudentAvatar size={36} />
                         <span className="person__text">
-                          <span className="person__name">
+                          <span className="person__name" title={`${s.name} ${s.surname}`}>
                             {s.name} {s.surname}
                           </span>
                           <span className="person__meta">{s.email}</span>

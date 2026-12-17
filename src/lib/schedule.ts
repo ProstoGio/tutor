@@ -60,6 +60,25 @@ export function lessonsOn<T extends { schedule: Slot[] }>(people: T[], day: DayK
     .sort((a, b) => minutes(a.slot.start) - minutes(b.slot.start))
 }
 
+/** The day's lessons gathered by time: everyone with the same start and end shares one group
+ *  (a group lesson), earliest first; people inside a group are in alphabetical order. */
+export function lessonGroups<T extends { schedule: Slot[]; name: string; surname: string }>(
+  people: T[],
+  day: DayKey = tbilisiDay(),
+): { start: string; end: string; people: T[] }[] {
+  const groups = new Map<string, { start: string; end: string; people: T[] }>()
+  for (const { person, slot } of lessonsOn(people, day)) {
+    const key = `${slot.start}-${slot.end}`
+    const g = groups.get(key) ?? { start: slot.start, end: slot.end, people: [] }
+    g.people.push(person)
+    groups.set(key, g)
+  }
+  const byName = (a: T, b: T) => `${a.name} ${a.surname}`.localeCompare(`${b.name} ${b.surname}`)
+  return [...groups.values()]
+    .map((g) => ({ ...g, people: g.people.sort(byName) }))
+    .sort((a, b) => minutes(a.start) - minutes(b.start) || minutes(a.end) - minutes(b.end))
+}
+
 /** Where "now" (minutes since midnight, Tbilisi) is relative to a lesson. */
 export function lessonState(slot: Slot, nowMin: number): 'done' | 'now' | 'next' {
   if (nowMin >= minutes(slot.end)) return 'done'

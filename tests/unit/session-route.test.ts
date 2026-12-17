@@ -7,6 +7,7 @@ const jar = new Map<string, string>()
 const fake = {
   token: { uid: 'u1', email: 'nino@example.com', email_verified: false, auth_time: 0 },
   profileExists: true,
+  mainRemoved: false,
   revoked: [] as string[],
 }
 
@@ -29,7 +30,14 @@ vi.mock('@/lib/server/firebase', () => ({
     verifySessionCookie: async () => ({ sub: 'u1' }),
     revokeRefreshTokens: async (uid: string) => void fake.revoked.push(uid),
   }),
-  db: () => ({ doc: (path: string) => ({ get: async () => ({ exists: path.startsWith('users/') && fake.profileExists }) }) }),
+  db: () => ({
+    doc: (path: string) => ({
+      get: async () => ({
+        exists: path.startsWith('users/') ? fake.profileExists : path === 'adminSettings/main' && fake.mainRemoved,
+        data: () => (path === 'adminSettings/main' && fake.mainRemoved ? { revoked: true } : undefined),
+      }),
+    }),
+  }),
 }))
 
 const { POST, DELETE } = await import('@/app/api/auth/session/route')
@@ -47,6 +55,7 @@ beforeEach(() => {
   jar.clear()
   fake.token = { uid: 'u1', email: 'nino@example.com', email_verified: false, auth_time: now() }
   fake.profileExists = true
+  fake.mainRemoved = false
   fake.revoked = []
   process.env.ADMIN_EMAIL = 'tutor@example.com'
 })
@@ -69,6 +78,17 @@ describe('POST /api/auth/session', () => {
     const res = await POST(req({ idToken: 'good' }))
     expect(res.status).toBe(401)
     expect(await res.json()).toEqual({ error: 'stale' })
+    expect(jar.size).toBe(0)
+  })
+
+  it('gives the main admin no session once another admin removed its access', async () => {
+    fake.token = { uid: 'm1', email: 'tutor@example.com', email_verified: true, auth_time: now() }
+    expect(await (await POST(req({ idToken: 'good' }))).json()).toEqual({ ok: true, next: '/admin' })
+    jar.clear()
+    fake.mainRemoved = true
+    const res = await POST(req({ idToken: 'good' }))
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: 'admin-removed' })
     expect(jar.size).toBe(0)
   })
 
