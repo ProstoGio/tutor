@@ -1,7 +1,8 @@
 import 'server-only'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
-import { isLang, isTheme, LANG_COOKIE, makeT, THEME_COOKIE, type Lang, type T, type Theme } from '../i18n'
+import { isLang, isTheme, LANG_COOKIE, makeT, THEME_COOKIE, type Lang, type Names, type T, type Theme } from '../i18n'
+import { topicNamesKa } from './topic-names'
 
 /** The visitor's saved language and theme (cookies set by the header switches). */
 export const getPrefs = cache(async (): Promise<{ lang: Lang; theme: Theme | null }> => {
@@ -11,8 +12,11 @@ export const getPrefs = cache(async (): Promise<{ lang: Lang; theme: Theme | nul
   return { lang: isLang(lang) ? lang : 'en', theme: isTheme(theme) ? theme : null }
 })
 
+/** Georgian topic names for this request (none needed in English). */
+export const getNames = cache(async (): Promise<Names | undefined> => ((await getPrefs()).lang === 'ka' ? topicNamesKa() : undefined))
+
 export async function getT(): Promise<T> {
-  return makeT((await getPrefs()).lang)
+  return makeT((await getPrefs()).lang, await getNames())
 }
 
 /** Page metadata with a translated tab title: `export const generateMetadata = () => titled('Quizzes')`. */

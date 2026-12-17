@@ -92,7 +92,14 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
   const [, startTransition] = useTransition()
 
   const topics = useMemo(() => taxonomy.topics.filter((t) => !t.archived && quiz.grade !== null && t.grades.includes(quiz.grade)), [taxonomy, quiz.grade])
-  const subtopics = useMemo(() => taxonomy.subtopics.filter((s) => s.topicId === quiz.topicId && !s.archived), [taxonomy, quiz.topicId])
+  // Subtopics of this grade, plus any the quiz already uses (so an old choice can still be removed).
+  const subtopics = useMemo(
+    () =>
+      taxonomy.subtopics.filter(
+        (s) => s.topicId === quiz.topicId && (quiz.subtopicIds.includes(s.id) || (!s.archived && quiz.grade !== null && s.grades.includes(quiz.grade))),
+      ),
+    [taxonomy, quiz.topicId, quiz.grade, quiz.subtopicIds],
+  )
   const real = quiz.questions.filter((q) => !isBlank(q))
   const totalPoints = real.reduce((n, q) => n + q.points, 0)
 

@@ -17,15 +17,18 @@ export const isTheme = (v: unknown): v is Theme => v === 'light' || v === 'dark'
 export type Vars = Record<string, string | number>
 export type T = (text: string, vars?: Vars) => string
 
-export function translate(lang: Lang, text: string, vars?: Vars): string {
-  const out = lang === 'ka' ? (ka[text] ?? text) : text
+/** Georgian names the tutor gave topics and subtopics, keyed by their English names. */
+export type Names = Record<string, string>
+
+export function translate(lang: Lang, text: string, vars?: Vars, names?: Names): string {
+  const out = lang === 'ka' ? (names?.[text] ?? ka[text] ?? text) : text
   return vars ? out.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : out
 }
 
 export const makeT =
-  (lang: Lang): T =>
+  (lang: Lang, names?: Names): T =>
   (text, vars) =>
-    translate(lang, text, vars)
+    translate(lang, text, vars, names)
 
 /** BCP 47 locale for Intl date formatting. */
 export const locale = (lang: Lang) => (lang === 'ka' ? 'ka-GE' : 'en-GB')

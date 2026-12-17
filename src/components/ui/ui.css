@@ -773,8 +773,19 @@
   transition: color var(--dur) var(--ease-out);
 }
 
+/* As a filter button: no browser button chrome. */
+button.years__option {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+
 .years__option:hover,
-.years__option[aria-current='page'] {
+.years__option[aria-current='page'],
+.years__option[aria-pressed='true'] {
   color: var(--ink);
 }
 

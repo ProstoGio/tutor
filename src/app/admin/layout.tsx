@@ -20,6 +20,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         items={[
           { href: '/admin', label: 'Overview' },
           { href: '/admin/quizzes', label: 'Quizzes' },
+          { href: '/admin/topics', label: 'Topics' },
           { href: '/admin/marking', label: 'Marking' },
           { href: '/admin/students', label: 'Students' },
           { href: '/admin/settings', label: 'Settings' },

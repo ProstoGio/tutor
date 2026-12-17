@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import { Providers } from '@/components/Providers'
-import { getPrefs } from '@/lib/server/prefs'
+import { getNames, getPrefs } from '@/lib/server/prefs'
 import { georgian, georgianSerif, plex, stix } from './fonts'
 import './globals.css'
 import '@/components/ui/ui.css'
@@ -24,6 +24,7 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { lang, theme } = await getPrefs()
+  const names = await getNames()
   return (
     <html
       lang={lang}
@@ -36,7 +37,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <a href="#main" className="skip-link">
           {lang === "ka" ? "მთავარ შინაარსზე გადასვლა" : "Skip to content"}
         </a>
-        <Providers lang={lang}>{children}</Providers>
+        <Providers lang={lang} names={names}>
+          {children}
+        </Providers>
       </body>
     </html>
   )
