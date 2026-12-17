@@ -1,0 +1,294 @@
+/* Rich question fields: typeset formulas inside the text while writing. */
+
+.rf {
+  position: relative;
+  min-width: 0;
+}
+
+.rf__pm {
+  outline: none;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.rf__pm p {
+  margin: 0;
+}
+
+/* Question text: same look as the old field (serif, underline that turns blue on focus). */
+.rf__pm--prompt {
+  min-height: 2.5rem;
+  padding: var(--s-2) 0;
+  border-bottom: 1.5px solid var(--rule);
+  font-family: var(--font-serif);
+  font-size: var(--t-xl);
+  line-height: 1.55;
+  transition: border-color var(--dur) var(--ease-out);
+}
+
+.rf__pm--prompt:focus-within,
+.rf__pm--prompt.ProseMirror-focused {
+  border-bottom-color: var(--prussian);
+}
+
+/* Blank lines keep their height so spacing matches what students see. */
+.rf__pm--prompt p:empty::after,
+.rf__pm--notes p:empty::after {
+  content: '\200b';
+}
+
+/* Answer option: one line, underline on hover/focus. */
+.rf--option {
+  flex: 1;
+}
+
+.rf__pm--option {
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid transparent;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.rf__pm--option:hover {
+  border-bottom-color: var(--rule);
+}
+
+.rf__pm--option.ProseMirror-focused {
+  border-bottom-color: var(--prussian);
+}
+
+/* Marking notes: boxed like the other text areas. */
+.rf__pm--notes {
+  min-height: 5.5rem;
+  padding: var(--s-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-control);
+  background: #fff;
+  font-size: var(--t-sm);
+  line-height: 1.55;
+  transition:
+    border-color var(--dur) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out);
+}
+
+.rf__pm--notes.ProseMirror-focused {
+  border-color: var(--prussian);
+  box-shadow: 0 0 0 3px var(--prussian-wash);
+}
+
+/* Placeholder (first empty line). */
+.rf__pm p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--graphite-soft, #8a93a3);
+  pointer-events: none;
+}
+
+.rf__placeholder {
+  color: var(--graphite-soft, #8a93a3);
+}
+
+/* Lists: the same bullet as the student view. */
+.rf__pm ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rf__pm li {
+  position: relative;
+  padding-left: 1.25em;
+}
+
+.rf__pm li::before {
+  content: '';
+  position: absolute;
+  left: 0.35em;
+  top: 0.72em;
+  width: 0.3em;
+  height: 0.3em;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.rf-nobr {
+  white-space: nowrap;
+}
+
+.rf-label {
+  color: var(--prussian);
+  font-weight: 600;
+}
+
+/* ---------- formulas inside the text ---------- */
+.rf-math {
+  display: inline-block;
+  padding: 0 0.06em;
+  border-radius: 4px;
+  cursor: pointer;
+  vertical-align: baseline;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.rf-math:hover {
+  background: var(--prussian-wash);
+}
+
+.rf-math.ProseMirror-selectednode {
+  background: var(--prussian-wash);
+  box-shadow: 0 0 0 1.5px var(--prussian);
+}
+
+.rf-math .katex {
+  font-size: 1.05em;
+}
+
+.rf-math--block {
+  display: block;
+  margin: var(--s-1) 0;
+  padding: var(--s-1) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+
+.rf-math--block .katex-display {
+  margin: 0;
+}
+
+.rf-math--empty {
+  padding: 0 0.4em;
+  border: 1px dashed var(--rule-strong);
+  color: var(--graphite);
+  font-family: var(--font-ui);
+  font-size: 0.75em;
+  font-style: italic;
+  line-height: 1.6;
+}
+
+.rf-math .katex-error {
+  color: var(--signal) !important;
+}
+
+/* ---------- formula panel ---------- */
+.mp {
+  position: absolute;
+  z-index: 20;
+  display: grid;
+  gap: var(--s-2);
+  width: min(22rem, 100%);
+  padding: var(--s-3);
+  border-radius: var(--r-panel);
+  background: #fff;
+  border: 1px solid rgb(23 32 47 / 0.1);
+  box-shadow: var(--shadow-float, 0 18px 40px -18px rgb(23 32 47 / 0.45));
+  font-family: var(--font-ui);
+  font-size: var(--t-sm);
+  font-style: normal;
+  animation: mp-in 220ms var(--ease-spring);
+}
+
+@keyframes mp-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp {
+    animation: none;
+  }
+}
+
+.mp__input {
+  width: 100%;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-control);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--t-sm);
+  color: var(--ink);
+}
+
+.mp__input:focus {
+  outline: none;
+  border-color: var(--prussian);
+  box-shadow: 0 0 0 3px var(--prussian-wash);
+}
+
+.mp__preview {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+  padding: var(--s-2);
+  border-radius: var(--r-control);
+  background: var(--paper);
+  overflow-x: auto;
+  font-size: 1.15rem;
+}
+
+.mp__hint {
+  color: var(--graphite);
+  font-size: var(--t-xs);
+}
+
+.mp__error {
+  color: var(--signal);
+  font-size: var(--t-xs);
+}
+
+.mp__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.mp__keys {
+  flex: 1;
+  color: var(--graphite);
+  font-size: var(--t-xs);
+}
+
+.mp__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  height: 2rem;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: 999px;
+  background: var(--prussian);
+  color: #fff;
+  font: inherit;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 300ms var(--ease-spring);
+}
+
+.mp__btn:active {
+  transform: scale(0.95);
+}
+
+.mp__btn--ghost {
+  width: 2rem;
+  padding: 0;
+  justify-content: center;
+  background: none;
+  color: var(--graphite);
+}
+
+.mp__btn--ghost:hover {
+  background: var(--signal-wash);
+  color: var(--signal);
+}
+
+.mp__btn:focus-visible {
+  outline: 2px solid var(--prussian);
+  outline-offset: 2px;
+}

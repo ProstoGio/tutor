@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockEdit, boldEdit, formulaEdit, templateEdit, GREEK_LOWER, hasMarkup, mathAt, parseRich, prefixLinesEdit, scriptEdit, segments, symbolEdit, toLatex, toSuperscript } from '@/lib/math-text'
+import { blockEdit, boldEdit, formulaEdit, inlineTex, templateEdit, GREEK_LOWER, hasMarkup, mathAt, parseRich, prefixLinesEdit, scriptEdit, segments, symbolEdit, toLatex, toSuperscript } from '@/lib/math-text'
 
 const apply = (v: string, e: { from: number; to: number; text: string }) => v.slice(0, e.from) + e.text + v.slice(e.to)
 
@@ -24,6 +24,8 @@ describe('toLatex', () => {
     ['Delta v/Delta t', '\\frac{\\Delta v}{\\Delta t}'],
     ['3x10^8/2', '3 \\times \\frac{10^{8}}{2}'],
     ['2 seconds', '2 seconds'],
+    ['v_0^2/(2g)', '\\frac{v_{0}^{2}}{2g}'],
+    ['F = 2mg', 'F = 2mg'],
     ['sqrt(2gh)', '\\sqrt{2gh}'],
     ['F = m*a', 'F = m \\cdot a'],
     ['alpha + beta', '\\alpha + \\beta'],
@@ -140,5 +142,13 @@ describe('templates', () => {
     const inside = templateEdit('$x$', 2, 2, '\\sqrt{', '}')
     expect(apply('$x$', inside)).toBe('$x\\sqrt{}$')
     expect(inside.selFrom).toBe(8)
+  })
+})
+
+describe('inline typesetting', () => {
+  it('shows inline fractions at full size and leaves the rest alone', () => {
+    expect(inlineTex('\\frac{a}{b}')).toBe('\\displaystyle \\frac{a}{b}')
+    expect(inlineTex('x^{2}')).toBe('x^{2}')
+    expect(inlineTex('\\fraction')).toBe('\\fraction')
   })
 })

@@ -2,26 +2,11 @@
 import { motion } from 'motion/react'
 import { ArrowDown, ArrowUp, Check, Copy, Plus, Trash2, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { hasMarkup } from '@/lib/math-text'
 import { newId, QUESTION_TYPES, type EditorQuestion, type EditorQuestionType } from '@/lib/quiz-editor'
-import { formulaErrors, RichLine, RichText } from '../rich/RichText'
-import { kindOf, shortcut, TextTools, type FieldEl, type FieldKind } from './TextTools'
-
-const isField = (t: EventTarget): t is FieldEl =>
-  (t instanceof HTMLTextAreaElement || t instanceof HTMLInputElement) && Boolean((t as HTMLElement).dataset.kind)
-
-/** Rendered preview of formatted text, shown under the field while editing. */
-function Preview({ text }: { text: string }) {
-  if (!hasMarkup(text)) return null
-  return (
-    <div className="qc__preview" aria-label="Preview">
-      <span className="qc__preview-label" aria-hidden="true">
-        Preview
-      </span>
-      <RichText text={text} />
-    </div>
-  )
-}
+import { inputKind, inputShortcut, type FieldEl, type FieldKind, type Target } from '../editor/actions'
+import { RichField } from '../editor/RichField'
+import { formulaErrors } from '../rich/RichText'
+import { TextTools } from './TextTools'
 
 interface Props {
   q: EditorQuestion
@@ -49,9 +34,13 @@ function IconButton({ label, onClick, disabled, children }: { label: string; onC
 export function QuestionCard({ q, index, ghost, first, last, issue, onChange, onMove, onDuplicate, onDelete }: Props) {
   const set = <K extends keyof EditorQuestion>(k: K, v: EditorQuestion[K]) => onChange({ ...q, [k]: v })
   const choice = q.type === 'single' || q.type === 'multiple'
-  const promptRef = useRef<HTMLTextAreaElement>(null)
-  const active = useRef<FieldEl | null>(null)
+  // The field the toolbar acts on: a rich editor, a typed-answer input or the formula panel.
+  const active = useRef<Target | null>(null)
   const [kind, setKind] = useState<FieldKind>('rich')
+  const activate = (t: Target) => {
+    active.current = t
+    setKind(t.kind)
+  }
   const errors = useMemo(
     () => [q.prompt, ...(choice ? q.options.map((o) => o.text) : []), q.type === 'long' ? q.guidance : ''].flatMap(formulaErrors),
     [q.prompt, q.options, q.guidance, q.type, choice],
@@ -92,12 +81,11 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
       exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
       transition={{ type: 'spring', stiffness: 320, damping: 30 }}
       onFocusCapture={(e) => {
-        if (!isField(e.target)) return
-        active.current = e.target
-        setKind(kindOf(e.target))
+        const k = inputKind(e.target as Element)
+        if (k === 'plain') activate({ type: 'input', el: e.target as FieldEl, kind: k })
       }}
       onKeyDown={(e) => {
-        if (isField(e.target)) shortcut(e, e.target)
+        if (active.current?.type === 'input' && e.target === active.current.el) inputShortcut(e, active.current)
       }}
     >
       <div className="qc__head">
@@ -123,20 +111,17 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
         </label>
       </div>
 
-      <TextTools getField={() => active.current ?? promptRef.current} kind={kind} />
+      <TextTools getTarget={() => active.current} kind={kind} />
 
-      <textarea
-        ref={promptRef}
-        data-kind="rich"
-        className="qc__prompt"
-        rows={2}
-        placeholder={ghost ? 'Write another question…' : 'Write the question…'}
+      <RichField
+        variant="prompt"
+        mode="rich"
         value={q.prompt}
-        maxLength={4000}
-        onChange={(e) => set('prompt', e.target.value)}
-        aria-label={`${label}: question text`}
+        onChange={(v) => set('prompt', v)}
+        label={`${label}: question text`}
+        placeholder={ghost ? 'Write another question…' : 'Write the question…'}
+        onActivate={activate}
       />
-      <Preview text={q.prompt} />
 
       {choice && (
         <div className="qc__options" role="group" aria-label={`${label}: options`}>
@@ -152,24 +137,19 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
               >
                 {o.correct && <Check size={13} strokeWidth={3.2} aria-hidden="true" />}
               </button>
-              <input
-                data-kind="line"
-                className="opt__text"
+              <RichField
+                variant="option"
+                mode="line"
                 value={o.text}
+                onChange={(v) => set('options', q.options.map((x) => (x.id === o.id ? { ...x, text: v } : x)))}
+                label={`Option ${i + 1}`}
                 placeholder={`Option ${i + 1}`}
-                maxLength={500}
-                onChange={(e) => set('options', q.options.map((x) => (x.id === o.id ? { ...x, text: e.target.value } : x)))}
-                aria-label={`Option ${i + 1}`}
+                onActivate={activate}
               />
               {o.correct && <span className="opt__tag">Correct</span>}
               <IconButton label={`Remove option ${i + 1}`} onClick={() => set('options', q.options.filter((x) => x.id !== o.id))} disabled={q.options.length <= 2}>
                 <X size={16} aria-hidden="true" />
               </IconButton>
-              {hasMarkup(o.text) && (
-                <span className="opt__preview">
-                  <RichLine text={o.text} />
-                </span>
-              )}
             </div>
           ))}
           {q.options.length < 12 && (
@@ -241,16 +221,15 @@ export function QuestionCard({ q, index, ghost, first, last, issue, onChange, on
       {q.type === 'long' && (
         <div className="qc__long">
           <p className="qc__sublabel">Expected answer or marking criteria</p>
-          <textarea
-            data-kind="rich"
-            className="textarea"
-            rows={3}
+          <RichField
+            variant="notes"
+            mode="rich"
             value={q.guidance}
-            maxLength={4000}
+            onChange={(v) => set('guidance', v)}
+            label={`${label}: expected answer or marking criteria`}
             placeholder="What a full-marks answer should contain. Only you see this when marking."
-            onChange={(e) => set('guidance', e.target.value)}
+            onActivate={activate}
           />
-          <Preview text={q.guidance} />
           <p className="qc__hint">Long answers are marked by you. The student sees “awaiting review” until you do.</p>
         </div>
       )}

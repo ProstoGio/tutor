@@ -2,110 +2,11 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { Bold, CircleHelp, List, ListOrdered, NotebookPen, Radical, Sigma, SquareFunction } from 'lucide-react'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
-import {
-  blockEdit,
-  boldEdit,
-  formulaEdit,
-  GIVEN_FIND,
-  GREEK_LOWER,
-  GREEK_UPPER,
-  PARTS,
-  prefixLinesEdit,
-  scriptEdit,
-  symbolEdit,
-  SYMBOLS,
-  templateEdit,
-  type Sym,
-  type TextEdit,
-} from '@/lib/math-text'
+import { GREEK_LOWER, GREEK_UPPER, SYMBOLS, type Sym } from '@/lib/math-text'
+import { allowed, runAction, type FieldKind, type Target, type ToolAction } from '../editor/actions'
 
 /* Formatting toolbar for question text: formulas, Greek letters, symbols and problem structure.
-   It edits whichever text field of the card was focused last. */
-
-export type FieldEl = HTMLTextAreaElement | HTMLInputElement
-/** rich = multi-line with formulas; line = one line with formulas; plain = typed answers (no LaTeX). */
-export type FieldKind = 'rich' | 'line' | 'plain'
-
-export type ToolAction =
-  | 'formula'
-  | 'display'
-  | 'sup'
-  | 'sub'
-  | 'frac'
-  | 'sqrt'
-  | 'vec'
-  | 'bold'
-  | 'bullets'
-  | 'parts'
-  | 'given'
-  | { sym: Sym }
-
-/** Writes an edit into a field so React sees it and the browser's undo (Ctrl+Z) still works. */
-function writeEdit(el: FieldEl, ed: TextEdit) {
-  const expected = el.value.slice(0, ed.from) + ed.text + el.value.slice(ed.to)
-  el.focus()
-  el.setSelectionRange(ed.from, ed.to)
-  let done = false
-  try {
-    done = document.execCommand('insertText', false, ed.text)
-  } catch {
-    done = false
-  }
-  if (!done || el.value !== expected) {
-    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')?.set
-    setter?.call(el, expected)
-    el.dispatchEvent(new Event('input', { bubbles: true }))
-  }
-  el.setSelectionRange(ed.selFrom, ed.selTo)
-  requestAnimationFrame(() => el.setSelectionRange(ed.selFrom, ed.selTo))
-}
-
-export function kindOf(el: FieldEl): FieldKind {
-  const k = el.dataset.kind
-  return k === 'line' || k === 'plain' ? k : 'rich'
-}
-
-/** Whether an action makes sense in this kind of field. */
-export function allowed(action: ToolAction, kind: FieldKind): boolean {
-  if (typeof action === 'object' || action === 'sup' || action === 'sub') return true
-  if (kind === 'plain') return false
-  if (kind === 'line') return !['display', 'bullets', 'parts', 'given'].includes(action)
-  return true
-}
-
-export function runAction(el: FieldEl, action: ToolAction) {
-  const kind = kindOf(el)
-  if (!allowed(action, kind)) return
-  const v = el.value
-  const s = el.selectionStart ?? v.length
-  const e = el.selectionEnd ?? s
-  const latex = kind !== 'plain'
-  let ed: TextEdit
-  if (typeof action === 'object') ed = symbolEdit(v, s, e, action.sym, latex)
-  else if (action === 'formula') ed = formulaEdit(v, s, e)
-  else if (action === 'display') ed = formulaEdit(v, s, e, true)
-  else if (action === 'sup' || action === 'sub') ed = scriptEdit(v, s, e, action, latex)
-  else if (action === 'frac') ed = templateEdit(v, s, e, '\\frac{', '}{}')
-  else if (action === 'sqrt') ed = templateEdit(v, s, e, '\\sqrt{', '}')
-  else if (action === 'vec') ed = templateEdit(v, s, e, '\\vec{', '}')
-  else if (action === 'bold') ed = boldEdit(v, s, e)
-  else if (action === 'bullets') ed = s === e && !v.slice(v.lastIndexOf('\n', s - 1) + 1, s).trim() ? blockEdit(v, s, e, '- ') : prefixLinesEdit(v, s, e, '- ')
-  else if (action === 'parts') ed = blockEdit(v, s, e, PARTS, 3)
-  else ed = blockEdit(v, s, e, GIVEN_FIND, GIVEN_FIND.indexOf('- ') + 2)
-  writeEdit(el, ed)
-}
-
-/** Ctrl/⌘ shortcuts inside question fields. Returns true when handled. */
-export function shortcut(e: React.KeyboardEvent, el: FieldEl): boolean {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey) return false
-  const key = e.key.toLowerCase()
-  const action: ToolAction | null =
-    key === 'm' ? (e.shiftKey ? 'display' : 'formula') : key === 'b' ? 'bold' : key === '.' ? 'sup' : key === ',' ? 'sub' : null
-  if (!action || !allowed(action, kindOf(el))) return false
-  e.preventDefault()
-  runAction(el, action)
-  return true
-}
+   It acts on whichever field of the card was focused last (see editor/actions.ts). */
 
 type Panel = 'greek' | 'symbols' | 'help' | null
 
@@ -171,12 +72,12 @@ function useModKey() {
   return useSyncExternalStore(noop, () => (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'), () => 'Ctrl')
 }
 
-export function TextTools({ getField, kind }: { getField: () => FieldEl | null; kind: FieldKind }) {
+export function TextTools({ getTarget, kind }: { getTarget: () => Target | null; kind: FieldKind }) {
   const [panel, setPanel] = useState<Panel>(null)
   const MOD = useModKey()
   const run = (a: ToolAction) => {
-    const el = getField()
-    if (el) runAction(el, a)
+    const target = getTarget()
+    if (target) runAction(target, a)
   }
   const can = (a: ToolAction) => allowed(a, kind)
   const toggle = (p: Panel) => setPanel((cur) => (cur === p ? null : p))
@@ -261,7 +162,7 @@ export function TextTools({ getField, kind }: { getField: () => FieldEl | null; 
               <>
                 <Keys syms={GREEK_LOWER} onPick={(sym) => run({ sym })} />
                 <Keys syms={GREEK_UPPER} onPick={(sym) => run({ sym })} />
-                <p className="tt__note">Hover a letter to see what it usually stands for. Inside a formula it’s written as a command, e.g. \lambda.</p>
+                <p className="tt__note">Hover a letter to see what it usually stands for.</p>
               </>
             )}
             {panel === 'symbols' && <Keys syms={SYMBOLS} onPick={(sym) => run({ sym })} />}
@@ -305,8 +206,8 @@ export function TextTools({ getField, kind }: { getField: () => FieldEl | null; 
                   </div>
                 </dl>
                 <p>
-                  Formulas are stored between $ signs. Click inside one and press Formula again to tidy it. Write \$ for a real dollar sign. In plain text, x² and x₀ make
-                  real small digits.
+                  Click a formula to change it. You can also type it between dollar signs, like $10^2$, and it turns into a formula as you close it. Outside
+                  formulas, x² and x₀ make real small digits.
                 </p>
               </div>
             )}

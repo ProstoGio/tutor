@@ -52,13 +52,17 @@
 }
 
 .rt .katex {
-  font-size: 1.08em;
+  font-size: 1.05em;
 }
 
 /* KaTeX shows unreadable formulas in its error colour; make that ours. */
 .rt .katex-error {
   color: var(--signal) !important;
   border-bottom: 1px dashed currentColor;
+}
+
+.rt__nobr {
+  white-space: nowrap;
 }
 
 .rt--line {

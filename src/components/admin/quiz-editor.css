@@ -971,17 +971,6 @@
   font-size: 0.6875rem;
 }
 
-.opt {
-  flex-wrap: wrap;
-}
-
-.opt__preview {
-  flex-basis: 100%;
-  padding: 0 0 var(--s-1) calc(1.375rem + var(--s-3));
-  color: var(--ink);
-  font-family: var(--font-serif);
-}
-
 .qc__warn {
   display: grid;
   gap: var(--s-1);

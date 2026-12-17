@@ -1,7 +1,7 @@
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { Fragment } from 'react'
-import { parseRich, segments, type Inline } from '@/lib/math-text'
+import { inlineTex, parseRich, segments, type Inline } from '@/lib/math-text'
 import './rich.css'
 
 /* Renders question text (see src/lib/math-text.ts for the format). Plain text goes through React,
@@ -17,19 +17,38 @@ const OPTIONS = {
 } as const
 
 function math(tex: string, displayMode: boolean) {
-  return katex.renderToString(tex, { ...OPTIONS, displayMode })
+  return katex.renderToString(displayMode ? tex : inlineTex(tex), { ...OPTIONS, displayMode })
 }
 
+function Text({ x }: { x: Extract<Inline, { t: 'text' }> }) {
+  return x.bold ? <strong>{x.v}</strong> : <>{x.v}</>
+}
+
+/** Browsers may break a line right after a formula, leaving "." or "," alone at the start of the
+ *  next line. A formula and the punctuation right after it are kept together. */
 function Inlines({ items }: { items: Inline[] }) {
-  return items.map((x, i) =>
-    x.t === 'math' ? (
-      <span key={i} className="rt__math" dangerouslySetInnerHTML={{ __html: math(x.v, false) }} />
-    ) : x.bold ? (
-      <strong key={i}>{x.v}</strong>
-    ) : (
-      <Fragment key={i}>{x.v}</Fragment>
-    ),
-  )
+  const out: React.ReactNode[] = []
+  for (let i = 0; i < items.length; i++) {
+    const x = items[i]
+    if (x.t === 'text') {
+      out.push(<Text key={i} x={x} />)
+      continue
+    }
+    const formula = <span className="rt__math" dangerouslySetInnerHTML={{ __html: math(x.v, false) }} />
+    const next = items[i + 1]
+    const punct = next?.t === 'text' ? next.v.match(/^[.,;:!?)\]…»”’]+/)?.[0] : undefined
+    if (next?.t === 'text' && punct) {
+      out.push(
+        <span key={i} className="rt__nobr">
+          {formula}
+          <Text x={{ ...next, v: punct }} />
+        </span>,
+      )
+      if (next.v.length > punct.length) out.push(<Text key={`${i}r`} x={{ ...next, v: next.v.slice(punct.length) }} />)
+      i++
+    } else out.push(<Fragment key={i}>{formula}</Fragment>)
+  }
+  return out
 }
 
 export function RichText({ text, className }: { text: string; className?: string }) {

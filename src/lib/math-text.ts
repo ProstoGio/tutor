@@ -160,10 +160,11 @@ function braceScripts(s: string): string {
 const OPERATORS = 'times|cdot|div|pm|mp|le|ge|ne|approx|to|Rightarrow|propto|equiv|sim'
 const ATOM = String.raw`(?:\([^()]*\)|\\(?!(?:${OPERATORS})(?![A-Za-z]))[A-Za-z]+(?:\s*[A-Za-z0-9.,]+)?(?:\{[^{}]*\})*|[A-Za-z0-9.,]+(?:\{[^{}]*\})*)(?:[\^_]\{[^{}]*\})*`
 
-/* Units written after a number are set upright, as physics texts do: 20 m/s, 9.8 m/s², 5 kΩ. */
+/* Units written after a number and a space are set upright, as physics texts do: 20 m/s, 9.8 m/s², 5 kΩ.
+   The space matters: "2g" is 2·g, "2 g" is two grams. */
 const UNIT = '(?:min|atm|cal|h|[kMGmcμnp]?(?:Pa|Hz|eV|mol|Wb|rad|Ω|m|s|g|N|J|W|V|A|C|K|T|F|H|L))'
 const POWER = String.raw`(?:\^\{?-?\d+\}?|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)?`
-const UNITS = new RegExp(String.raw`(\d)\s?(${UNIT}${POWER}(?:(?:\s*[/·*]\s*|\s)${UNIT}${POWER})*)(?![A-Za-z0-9{\\])`, 'g')
+const UNITS = new RegExp(String.raw`(\d)\s+(${UNIT}${POWER}(?:(?:\s*[/·*]\s*|\s)${UNIT}${POWER})*)(?![A-Za-z0-9{\\])`, 'g')
 
 function unitLatex(u: string): string {
   const body = u
@@ -514,3 +515,10 @@ export function templateEdit(value: string, start: number, end: number, open: st
 /** Template for a structured problem statement. */
 export const GIVEN_FIND = '**Given:**\n- \n\n**Find:**\n- '
 export const PARTS = 'a) \nb) \nc) '
+
+/** How an inline formula is typeset: fractions, sums and integrals at full size so they stay
+ *  readable inside a line of text (the editor and the student view both use this). */
+export function inlineTex(latex: string): string {
+  return /\\(d?frac|sum|int|prod|lim)\b/.test(latex) ? `\\displaystyle ${latex}` : latex
+}
+
