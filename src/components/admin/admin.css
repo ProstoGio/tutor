@@ -865,6 +865,25 @@ a.att-list__row:focus-visible {
   font-size: var(--t-xs);
 }
 
+.attending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  margin-top: var(--s-6);
+}
+
+.attending__text {
+  max-width: 40rem;
+  color: var(--graphite);
+  font-size: var(--t-sm);
+}
+
+.attending .years[data-pending] {
+  opacity: 0.7;
+}
+
 .danger-zone {
   display: flex;
   flex-wrap: wrap;

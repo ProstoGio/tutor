@@ -87,8 +87,8 @@ export async function startAttempt(uid: string, grade: Grade, quizId: string): P
     const st = stSnap.data()
     if (st?.state === 'in_progress' && typeof st.attemptId === 'string') return { attemptId: st.attemptId }
     if (st?.state === 'completed') return { completed: true as const }
-    // Graduated students keep their history but start nothing new (one already running may finish).
-    if (userSnap.data()?.status === 'graduated') throw new AttemptError('You’ve graduated, so new quizzes are closed. Your past results stay on your profile.')
+    // Students who no longer attend keep their history but start nothing new (one already running may finish).
+    if (userSnap.data()?.status === 'graduated') throw new AttemptError('You no longer attend, so new quizzes are closed. Your past results stay on your profile.')
 
     const q = quizSnap.data()
     // Grade and publication are checked here, on the server, whatever link the browser used.

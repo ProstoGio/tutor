@@ -3,7 +3,7 @@ import type { Slot } from '@/lib/schedule'
 import { logError } from '@/lib/server/http'
 import { AuthError, requireAdmin, type Session } from '@/lib/server/session'
 import { decideTwelfth, TransitionError } from '@/lib/server/grade-rollover'
-import { grantAdmin, removeStudent, revokeAdmin, saveSchedule, saveTutorNotes, StudentAdminError } from '@/lib/server/student-admin'
+import { grantAdmin, removeStudent, revokeAdmin, saveSchedule, saveTutorNotes, setAttending, StudentAdminError } from '@/lib/server/student-admin'
 
 /* Admin-only actions on students and admins. Every input is re-validated in student-admin.ts. */
 
@@ -50,4 +50,12 @@ export async function revokeAdminAction(uid: unknown, exit: unknown): Promise<St
 /** Confirms (approve: true) or declines a student's move from 11th to 12th grade. */
 export async function decideTwelfthAction(uid: unknown, approve: unknown): Promise<StudentActionResult<{ grade: number }>> {
   return guarded('grade 12', (s) => decideTwelfth(uid, approve === true, s.email))
+}
+
+/** Switches a student between attending and no longer attending. */
+export async function setAttendingAction(uid: unknown, attending: unknown): Promise<StudentActionResult<null>> {
+  return guarded('attending', async (s) => {
+    await setAttending(text(uid), attending === true, s.email)
+    return null
+  })
 }

@@ -144,7 +144,7 @@ describe('attempt server flow', () => {
   it('refuses another grade, drafts and unknown ids', async () => {
     await expect(server.startAttempt('u1', 10, 'g9')).rejects.toThrow(server.AttemptError)
     fake.store.set('users/u9', { role: 'student', grade: 10, status: 'graduated' })
-    await expect(server.startAttempt('u9', 10, 'qz')).rejects.toThrow('graduated')
+    await expect(server.startAttempt('u9', 10, 'qz')).rejects.toThrow('no longer attend')
     await expect(server.startAttempt('u1', 10, 'draft')).rejects.toThrow(server.AttemptError)
     await expect(server.startAttempt('u1', 10, '../users/u2')).rejects.toThrow(server.AttemptError)
     expect((await server.readQuizPage('u1', 10, 'g9')).kind).toBe('unavailable')

@@ -18,7 +18,7 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Prom
       <div className="container">
         {profile.status === 'graduated' && (
           <div className="quizset__notice">
-            <Alert tone="info">{t('You’ve graduated, so new quizzes are closed. Your past results stay on your profile.')}</Alert>
+            <Alert tone="info">{t('You no longer attend, so new quizzes are closed. Your past results stay on your profile.')}</Alert>
           </div>
         )}
         <Quizset grade={profile.grade} quizzes={quizzes} topics={topics} orders={orders} initialFilters={parseFilters(params, topics)} serverNow={new Date().toISOString()} />

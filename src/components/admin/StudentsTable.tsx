@@ -22,7 +22,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   active: { label: 'Active', tone: 'badge--green' },
   'awaiting-12-decision': { label: 'Deciding on 12th grade', tone: 'badge--amber' },
   'not-continuing': { label: 'Not continuing', tone: '' },
-  graduated: { label: 'Graduated', tone: 'badge--blue' },
+  graduated: { label: 'Not attending', tone: 'badge--blue' },
 }
 
 /** A grade, every current student (null), or the graduated ones, who are hidden otherwise. */
@@ -81,7 +81,7 @@ export function StudentsTable({ students: everyone, initialGrade }: { students: 
                   <motion.span layoutId="grade-pill" className="years__pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} aria-hidden="true" />
                 )}
                 <span className="years__label">
-                  {g === null ? t('All') : g === 'graduated' ? `${t('Graduated')}${graduated ? ` ${graduated}` : ''}` : g}
+                  {g === null ? t('All') : g === 'graduated' ? `${t('Not attending')}${graduated ? ` ${graduated}` : ''}` : g}
                 </span>
               </button>
             )
@@ -98,7 +98,7 @@ export function StudentsTable({ students: everyone, initialGrade }: { students: 
           {students.length > 0
             ? t('No students match. Clear the search or pick another grade.')
             : grade === 'graduated'
-              ? t('No graduated students yet. Students who finish 12th grade move here on 1 September.')
+              ? t('Nobody here yet. Students who finish 12th grade move here on 1 September, or mark a student as not attending on their page.')
               : t('No students yet. They appear here as soon as they register.')}
         </div>
       ) : (

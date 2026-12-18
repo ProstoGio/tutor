@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, Cake, Mail, Phone } from 'lucide-react'
 import { AttemptList } from '@/components/admin/AttemptList'
-import { RemoveStudent, ScheduleEditor, TutorNotesForm } from '@/components/admin/StudentTools'
+import { AttendingSwitch, RemoveStudent, ScheduleEditor, TutorNotesForm } from '@/components/admin/StudentTools'
 import { TwelfthDecision } from '@/components/admin/TwelfthDecision'
 import { ProfileView } from '@/components/profile/ProfileView'
 import { formatDayShort } from '@/lib/activity'
@@ -106,6 +106,7 @@ export default async function AdminStudentPage({
             <p className="admin-empty">{t('No quizzes taken yet.')}</p>
           )}
         </section>
+        <AttendingSwitch uid={uid} attending={profile.status !== 'graduated'} />
         <RemoveStudent uid={uid} name={`${profile.name} ${profile.surname}`} />
       </div>
     </main>

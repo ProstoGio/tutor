@@ -90,6 +90,20 @@ export async function saveTutorNotes(uid: string, raw: unknown, actor: string): 
   await batch.commit()
 }
 
+/* ---------- attending or not ---------- */
+
+/** Marks a student as no longer attending ('graduated': hidden unless filtered, no new quizzes)
+ *  or as attending again. 12th graders become not attending by themselves on 1 September. */
+export async function setAttending(uid: string, attending: boolean, actor: string): Promise<void> {
+  const { ref, d } = await studentDoc(uid)
+  const status = attending ? 'active' : 'graduated'
+  if ((d.status ?? 'active') === status) return
+  const batch = db().batch()
+  batch.update(ref, { status })
+  audit(batch, { action: attending ? 'student.attending' : 'student.not-attending', actor, target: `users/${uid}`, before: { status: d.status ?? 'active' } })
+  await batch.commit()
+}
+
 /* ---------- removing a student ---------- */
 
 /** Deletes the student's sign-in account and everything Tutor stores about them: profile, contact

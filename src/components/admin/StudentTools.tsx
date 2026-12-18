@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Lock, Plus, Trash2, UserMinus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { removeStudentAction, saveScheduleAction, saveTutorNotesAction } from '@/app/admin/students/actions'
+import { removeStudentAction, saveScheduleAction, saveTutorNotesAction, setAttendingAction } from '@/app/admin/students/actions'
 import { formatDayLong } from '@/lib/activity'
 import { WEEKDAYS, type Slot } from '@/lib/schedule'
 import { schoolYearLabel, semesterOf, type CalendarSettings, type SchoolYearId } from '@/lib/school-year'
@@ -202,6 +202,48 @@ export function TutorNotesForm({
 }
 
 /* ---------- removing the student ---------- */
+
+/** Attending / no longer attending. Not attending: hidden from the roster unless filtered, no new quizzes. */
+export function AttendingSwitch({ uid, attending: initial }: { uid: string; attending: boolean }) {
+  const toast = useToast()
+  const t = useT()
+  const router = useRouter()
+  const [attending, setAttending] = useState(initial)
+  const [busy, setBusy] = useState(false)
+
+  async function choose(next: boolean) {
+    if (next === attending || busy) return
+    setAttending(next)
+    setBusy(true)
+    const res = await setAttendingAction(uid, next)
+    setBusy(false)
+    if (!res.ok) {
+      setAttending(!next)
+      return toast(res.error, 'error')
+    }
+    toast(next ? t('Marked as attending.') : t('Marked as not attending. New quizzes are closed for them.'))
+    router.refresh()
+  }
+
+  return (
+    <section className="admin-card attending" aria-labelledby="attending-title">
+      <div>
+        <h2 className="admin-card__title" id="attending-title">
+          {t('Attendance')}
+        </h2>
+        <p className="attending__text">{t('Students who no longer attend keep their history, can’t start new quizzes and only show under the “Not attending” filter.')}</p>
+      </div>
+      <div className="years" role="group" aria-labelledby="attending-title" data-pending={busy || undefined}>
+        {[true, false].map((value) => (
+          <button key={String(value)} type="button" className="years__option" aria-pressed={attending === value} onClick={() => choose(value)}>
+            {attending === value && <motion.span layoutId="attending-pill" className="years__pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} aria-hidden="true" />}
+            <span className="years__label">{value ? t('Attending') : t('Not attending')}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
 
 export function RemoveStudent({ uid, name }: { uid: string; name: string }) {
   const toast = useToast()

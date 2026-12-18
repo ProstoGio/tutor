@@ -64,6 +64,15 @@ describe('student tools', () => {
     await expect(admin.saveSchedule('s1', [{ weekday: 0, start: '17:00', end: '16:00' }], 't')).rejects.toThrow(admin.StudentAdminError)
   })
 
+  it('switches a student between attending and not attending, with an audit entry', async () => {
+    await admin.setAttending('s1', false, 't')
+    expect(fake.store.get('users/s1')).toMatchObject({ status: 'graduated', grade: 10 })
+    await admin.setAttending('s1', true, 't')
+    expect(fake.store.get('users/s1')?.status).toBe('active')
+    expect([...fake.store.values()].filter((v) => String(v.action).startsWith('student.') && String(v.action).includes('attending'))).toHaveLength(2)
+    await expect(admin.setAttending('nope', false, 't')).rejects.toThrow(admin.StudentAdminError)
+  })
+
   it('keeps private notes apart and checks start dates fall in their school year', async () => {
     await admin.saveTutorNotes('s1', { firstLessonOn: '2025-10-01', yearStarts: { '2026-2027': '2026-09-14' }, notes: 'Strong in optics' }, 't')
     expect(await admin.readTutorNotes('s1')).toMatchObject({ firstLessonOn: '2025-10-01', yearStarts: { '2026-2027': '2026-09-14' }, notes: 'Strong in optics' })
