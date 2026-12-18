@@ -1,7 +1,6 @@
 'use client'
 import { useLang, useT } from '@/components/LangProvider'
 import { formatWhen } from '@/lib/activity'
-import { quizTitle } from '@/lib/quizzes'
 import { AnimatePresence, motion } from 'motion/react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -56,7 +55,6 @@ function clearBackup(key: string) {
 
 export interface EditorMeta {
   id: string | null
-  number: number | null
   status: QuizAdminStatus
   version: number
   unpublishedChanges: boolean
@@ -79,6 +77,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
   const t = useT()
   const lang = useLang()
   const [quiz, setQuiz] = useState<EditorQuiz>(() => ({ ...initial, questions: withGhost(initial.questions) }))
+  const shownName = quiz.name.trim() || t('New quiz')
   const [meta, setMeta] = useState(initialMeta)
   const [dirty, setDirty] = useState(false)
   const [issues, setIssues] = useState<PublishIssue[]>([])
@@ -144,16 +143,15 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
         return false
       }
       const r = res.data
-      setMeta((m) => ({ ...m, id: r.id, number: r.number, status: r.status, version: r.version, unpublishedChanges: !publish && r.status !== 'draft' }))
-      setQuiz((q) => ({ ...q, number: r.number }))
+      setMeta((m) => ({ ...m, id: r.id, status: r.status, version: r.version, unpublishedChanges: !publish && r.status !== 'draft' }))
       setDirty(false)
       if (meta.id === null) window.history.replaceState(null, '', `/admin/quizzes/${r.id}`)
-      toast(publish ? t('{quiz} is published. Grade {grade} students can see it now.', { quiz: quizTitle(r.number, lang), grade: quiz.grade ?? '' }) : t('Draft of {quiz} saved.', { quiz: quizTitle(r.number, lang) }))
+      toast(publish ? t('{quiz} is published. Grade {grade} students can see it now.', { quiz: shownName, grade: quiz.grade ?? '' }) : t('Draft of {quiz} saved.', { quiz: shownName }))
       clearBackup(backupKey)
       startTransition(() => router.refresh())
       return true
     },
-    [quiz, meta.id, toast, router, backupKey, t, lang],
+    [quiz, meta.id, toast, router, backupKey, t, shownName],
   )
 
   // Ctrl/Cmd+S saves the draft.
@@ -233,7 +231,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
     setConfirmDelete(false)
     if (!res.ok) return toast(res.error, 'error')
     setDirty(false)
-    toast(t('{quiz} deleted.', { quiz: quizTitle(meta.number ?? 0, lang) }))
+    toast(t('{quiz} deleted.', { quiz: shownName }))
     router.replace('/admin/quizzes')
   }
 
@@ -254,7 +252,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
             <ArrowLeft size={18} aria-hidden="true" />
           </Link>
           <div className="qe__title">
-            <h1 className="num">{meta.number ? quizTitle(meta.number, lang) : t('New quiz')}</h1>
+            <h1>{shownName}</h1>
             <span className={`badge ${meta.status === 'published' ? 'badge--green' : ''}`}>{statusLabel}</span>
             <span className="qe__dirty" aria-live="polite">
               {dirty ? t('Unsaved changes') : meta.unpublishedChanges ? t('Draft differs from what students see') : meta.id ? t('All changes saved') : ''}
@@ -299,7 +297,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
                 size="sm"
                 variant="primary"
                 onClick={() => {
-                  setQuiz({ ...backup.quiz, questions: withGhost(backup.quiz.questions) })
+                  setQuiz({ ...backup.quiz, name: backup.quiz.name ?? quiz.name, questions: withGhost(backup.quiz.questions) })
                   setDirty(true)
                   setBackup(null)
                 }}
@@ -316,21 +314,21 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
           <h2 className="qe__h2">{t('Settings')}</h2>
 
           <div className="field">
-            <label className="field__label" htmlFor="qe-number">
-              {t('Quiz number')}
+            <label className="field__label" htmlFor="qe-name">
+              {t('Quiz name')}
             </label>
             <input
-              id="qe-number"
+              id="qe-name"
               className="input"
-              type="number"
-              min={1}
-              placeholder={t('Next free number')}
-              value={quiz.number ?? ''}
-              onChange={(e) => edit({ number: e.target.value ? Math.max(1, Math.round(Number(e.target.value))) : null })}
-              aria-invalid={fieldError?.field === 'number' || undefined}
+              maxLength={120}
+              autoComplete="off"
+              placeholder={t('e.g. Capacitors: warm-up')}
+              value={quiz.name}
+              onChange={(e) => edit({ name: e.target.value })}
+              aria-invalid={fieldError?.field === 'name' || undefined}
             />
-            <p className="field__hint">{t('Unique across all grades. Leave empty to use the next free one.')}</p>
-            {fieldError?.field === 'number' && <p className="field__error">{t(fieldError.message)}</p>}
+            <p className="field__hint">{t('Students see this name in their quiz list.')}</p>
+            {fieldError?.field === 'name' && <p className="field__error">{t(fieldError.message)}</p>}
           </div>
 
           <div className="field">
@@ -534,7 +532,7 @@ export function QuizEditor({ initial, meta: initialMeta, taxonomy }: { initial: 
 
       <ConfirmDialog
         open={confirmDelete}
-        title={t('Delete {quiz}?', { quiz: quizTitle(meta.number ?? 0, lang) })}
+        title={t('Delete {quiz}?', { quiz: shownName })}
         confirmLabel="Delete quiz"
         danger
         busy={busy === 'delete'}

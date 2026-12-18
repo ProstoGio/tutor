@@ -391,7 +391,7 @@
 
 .act__row {
   display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr) 11rem 1.25rem;
+  grid-template-columns: minmax(0, 1fr) 11rem 1.25rem;
   color: inherit;
   text-decoration: none;
   align-items: center;
@@ -425,18 +425,6 @@
 .act__row:hover .act__go {
   color: var(--prussian);
   transform: translateX(2px);
-}
-
-.act__number {
-  display: grid;
-  place-items: center;
-  height: 3rem;
-  border-radius: var(--r-control);
-  background: var(--prussian-wash);
-  color: var(--prussian);
-  font-family: var(--font-serif);
-  font-size: var(--t-xl);
-  font-weight: 600;
 }
 
 .act__topic {
@@ -537,20 +525,14 @@
   }
 
   .act__row {
-    grid-template-columns: 3rem minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .act__go {
     display: none;
   }
 
-  .act__number {
-    height: 2.5rem;
-    font-size: var(--t-lg);
-  }
-
   .act__score {
-    grid-column: 2;
     grid-template-columns: auto 1fr;
     align-items: baseline;
     justify-items: start;

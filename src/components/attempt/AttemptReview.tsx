@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { formatWhen } from '@/lib/activity'
 import { formatDuration, toleranceLabel, type AttemptResult as Result, type ReviewQuestion } from '@/lib/attempts'
-import { quizTitle } from '@/lib/quizzes'
 import type { QuestionStatus } from '@/lib/schema'
 import { CountUp } from '../profile/CountUp'
 import { QuestionImage } from '../rich/QuestionImage'
@@ -36,7 +35,6 @@ export function AttemptResults({
   back?: { href: string; label: string }
 }) {
   const t = useT()
-  const lang = useLang()
   const router = useRouter()
   const [showResults, setShowResults] = useState(justFinished)
   const { quiz } = result
@@ -56,7 +54,7 @@ export function AttemptResults({
 
         <header className="qr__head">
           <div>
-            <h1 className="qr__title">{quizTitle(quiz.number, lang)}</h1>
+            <h1 className="qr__title">{quiz.name}</h1>
             <p className="qr__topic">
               {t(quiz.topicName)}
               {quiz.subtopicNames.length > 0 && <span> · {quiz.subtopicNames.map((n) => t(n)).join(', ')}</span>}
@@ -77,7 +75,7 @@ export function AttemptResults({
       <Dialog
         open={showResults}
         onClose={closeResults}
-        title={t('{quiz} submitted', { quiz: quizTitle(quiz.number, lang) })}
+        title={t('{quiz} submitted', { quiz: quiz.name })}
         footer={
           <>
             <ButtonLink href="/app/quizzes">{t('Back to quizzes')}</ButtonLink>
@@ -157,8 +155,8 @@ export function Tally({ result }: { result: Result }) {
 }
 
 export function Facts({ result }: { result: Result }) {
-  const t = useT()
   const lang = useLang()
+  const t = useT()
   const o = result.outcome
   const total = result.quiz.questionCount
   return (
@@ -232,8 +230,8 @@ function Summary({ result }: { result: Result }) {
 /* ---------- questions (the tutor's review only) ---------- */
 
 export function ReviewCard({ q, n }: { q: ReviewQuestion; n: number }) {
-  const t = useT()
   const lang = useLang()
+  const t = useT()
   const { label, Icon } = STATUS[q.result.status]
   return (
     <article className={`qr-card qr-card--${q.result.status}`} aria-labelledby={`qr-${q.id}`}>

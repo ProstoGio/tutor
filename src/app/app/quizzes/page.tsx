@@ -12,7 +12,7 @@ export const generateMetadata = () => titled('Quizzes')
    applied in the browser and mirrored in the URL. */
 export default async function QuizzesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { session, profile } = await studentPage()
-  const [{ quizzes, topics }, params, t] = await Promise.all([readQuizset(session.uid, profile.grade), searchParams, getT()])
+  const [{ quizzes, topics, orders }, params, t] = await Promise.all([readQuizset(session.uid, profile.grade), searchParams, getT()])
   return (
     <main id="main" className="app-main">
       <div className="container">
@@ -21,7 +21,7 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Prom
             <Alert tone="info">{t('You’ve graduated, so new quizzes are closed. Your past results stay on your profile.')}</Alert>
           </div>
         )}
-        <Quizset grade={profile.grade} quizzes={quizzes} topics={topics} initialFilters={parseFilters(params, topics)} serverNow={new Date().toISOString()} />
+        <Quizset grade={profile.grade} quizzes={quizzes} topics={topics} orders={orders} initialFilters={parseFilters(params, topics)} serverNow={new Date().toISOString()} />
       </div>
     </main>
   )

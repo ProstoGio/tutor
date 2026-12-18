@@ -6,14 +6,13 @@ let fake = fakeFirestore()
 vi.mock('@/lib/server/firebase', () => ({ db: () => fake }))
 vi.mock('firebase-admin/firestore', () => ({ FieldValue: { serverTimestamp: () => 'now' }, Timestamp: class {} }))
 
-const { saveQuiz, deleteQuiz, setQuizArchived, readQuizForEditor, listAdminQuizzes } = await import('@/lib/server/admin-quizzes')
+const { saveQuiz, deleteQuiz, setQuizArchived, readQuizForEditor, listAdminQuizzes, saveQuizOrder } = await import('@/lib/server/admin-quizzes')
 
 const question = { ...emptyQuestion('single'), id: 'q1', prompt: 'g?', options: [{ id: 'a', text: '9.8', correct: true }, { id: 'b', text: '10', correct: false }] }
-const quiz = (over: Partial<EditorQuiz> = {}): EditorQuiz => ({ ...emptyQuiz(), grade: 10, topicId: 'kin', subtopicIds: ['kin--ff'], questions: [question], ...over })
+const quiz = (over: Partial<EditorQuiz> = {}): EditorQuiz => ({ ...emptyQuiz(), name: 'Free fall', grade: 10, topicId: 'kin', subtopicIds: ['kin--ff'], questions: [question], ...over })
 
 beforeEach(() => {
   fake = fakeFirestore({
-    'counters/quizNumber': { next: 1 },
     'topics/kin': { name: 'Kinematics', grades: [9, 10] },
     'topics/opt': { name: 'Optics', grades: [11] },
     'subtopics/kin--ff': { topicId: 'kin', name: 'Free fall', grades: [10] },
@@ -21,26 +20,33 @@ beforeEach(() => {
   })
 })
 
-describe('numbering', () => {
-  it('gives new quizzes the next free number, skipping numbers taken by hand', async () => {
-    const a = await saveQuiz(null, quiz({ number: 2 }), 'admin', false)
-    const b = await saveQuiz(null, quiz(), 'admin', false)
-    const c = await saveQuiz(null, quiz(), 'admin', false)
-    expect([a.number, b.number, c.number]).toEqual([2, 1, 3])
-    expect(fake.store.get('counters/quizNumber')).toEqual({ next: 4 })
+describe('names', () => {
+  it('stores the name for students and needs one to publish', async () => {
+    await expect(saveQuiz(null, quiz({ name: '  ' }), 'admin', true)).rejects.toMatchObject({ issues: [{ where: 'settings', message: 'Give the quiz a name' }] })
+    const draft = await saveQuiz(null, quiz({ name: '' }), 'admin', false) // a draft may stay unnamed
+    expect(fake.store.get(`quizzes/${draft.id}`)!.status).toBe('draft')
+    const a = await saveQuiz(null, quiz({ name: ' Free fall warm-up ' }), 'admin', true)
+    expect(fake.store.get(`quizzes/${a.id}`)).toMatchObject({ name: 'Free fall warm-up' })
+    expect(fake.store.get(`quizzes/${a.id}/versions/1`)).toMatchObject({ name: 'Free fall warm-up' })
+    expect((await listAdminQuizzes()).find((r) => r.id === a.id)?.name).toBe('Free fall warm-up')
   })
 
-  it('refuses a number another quiz already uses (across grades)', async () => {
-    await saveQuiz(null, quiz({ number: 7 }), 'admin', false)
-    await expect(saveQuiz(null, quiz({ number: 7, grade: 11 }), 'admin', false)).rejects.toThrow('Quiz N7 already exists')
+  it('opens a quiz from before names as "ქვიზი N5", ready to rename', async () => {
+    fake.store.set('quizzes/old', { number: 5, status: 'draft', draft: { grade: 10 } })
+    fake.store.set('quizzes/old/private/draft', { quiz: { ...quiz(), name: undefined, number: 5 } })
+    expect((await readQuizForEditor('old'))?.quiz.name).toBe('ქვიზი N5')
+    expect((await listAdminQuizzes()).find((r) => r.id === 'old')?.name).toBe('ქვიზი N5')
   })
+})
 
-  it('frees the old number when a quiz is renumbered', async () => {
-    const a = await saveQuiz(null, quiz({ number: 5 }), 'admin', false)
-    await saveQuiz(a.id, quiz({ number: 6 }), 'admin', false)
-    expect(fake.store.has('quizNumbers/5')).toBe(false)
-    expect(fake.store.get('quizNumbers/6')).toEqual({ quizId: a.id })
-    await expect(saveQuiz(null, quiz({ number: 5 }), 'admin', false)).resolves.toMatchObject({ number: 5 })
+describe('quiz order', () => {
+  it('keeps one order per filter, whatever order the subtopics were picked in', async () => {
+    await saveQuizOrder({ grade: null, topicId: 'kin', subtopicIds: ['b', 'a'], ids: ['x', 'y'] }, 'admin')
+    await saveQuizOrder({ grade: null, topicId: 'kin', subtopicIds: ['a', 'b'], ids: ['y', 'x'] }, 'admin')
+    await saveQuizOrder({ grade: null, topicId: null, subtopicIds: [], ids: ['x'] }, 'admin')
+    const orders = [...fake.store.entries()].filter(([k]) => k.startsWith('quizOrders/')).map(([, v]) => v)
+    expect(orders).toHaveLength(2)
+    expect(orders).toContainEqual(expect.objectContaining({ topicId: 'kin', subtopicIds: ['a', 'b'], ids: ['y', 'x'] }))
   })
 })
 
@@ -105,11 +111,13 @@ describe('archive and delete', () => {
     expect(await setQuizArchived(d.id, false, 'admin')).toBe('draft')
   })
 
-  it('deletes an unattempted quiz with its versions, pictures and number', async () => {
+  it('deletes an unattempted quiz with its versions, pictures and old number', async () => {
     const pic = { id: 'img_abcdefghijklmnopqrstuvwx', w: 10, h: 10, alt: '' }
     fake.store.set(`questionImages/${pic.id}`, { type: 'image/png' })
     fake.store.set('questionImages/img_someoneelsesquizpicture1', { type: 'image/png' })
-    const a = await saveQuiz(null, quiz({ number: 9, questions: [{ ...question, image: pic }] }), 'admin', true)
+    const a = await saveQuiz(null, quiz({ questions: [{ ...question, image: pic }] }), 'admin', true)
+    fake.store.set(`quizzes/${a.id}`, { ...fake.store.get(`quizzes/${a.id}`), number: 9 }) // made before names
+    fake.store.set('quizNumbers/9', { quizId: a.id })
     await deleteQuiz(a.id, 'admin')
     expect([...fake.store.keys()].some((k) => k.startsWith(`quizzes/${a.id}`))).toBe(false)
     expect(fake.store.has(`questionImages/${pic.id}`)).toBe(false)

@@ -33,8 +33,8 @@ export interface EditorQuestion {
 }
 
 export interface EditorQuiz {
-  /** Empty = take the next free number when first saved. */
-  number: number | null
+  /** The name students see, e.g. "Lenses: warm-up". Needed to publish. */
+  name: string
   grade: Grade | null
   topicId: string
   subtopicIds: string[]
@@ -74,7 +74,7 @@ export function emptyQuestion(type: EditorQuestionType = 'single'): EditorQuesti
 }
 
 export function emptyQuiz(): EditorQuiz {
-  return { number: null, grade: null, topicId: '', subtopicIds: [], durationMin: 30, questions: [emptyQuestion()] }
+  return { name: '', grade: null, topicId: '', subtopicIds: [], durationMin: 30, questions: [emptyQuestion()] }
 }
 
 /** A question nobody has touched: no prompt, no option text, no answers. Dropped when saving. */
@@ -101,7 +101,8 @@ export const editorQuestionSchema = z.object({
 })
 
 export const editorQuizSchema = z.object({
-  number: z.number().int().min(1).max(100_000).nullable(),
+  // Drafts saved before quizzes had names have none.
+  name: z.string().max(120).default(''),
   grade: z
     .number()
     .int()
@@ -122,6 +123,7 @@ export interface PublishIssue {
 }
 
 export interface Publishable {
+  name: string
   grade: Grade
   topicId: string
   subtopicIds: string[]
@@ -133,6 +135,7 @@ export interface Publishable {
 /** Turns the editor state into the exact questions students will get, or lists what's missing. */
 export function toPublishable(quiz: EditorQuiz): { ok: true; data: Publishable } | { ok: false; issues: PublishIssue[] } {
   const issues: PublishIssue[] = []
+  if (!quiz.name.trim()) issues.push({ where: 'settings', message: 'Give the quiz a name' })
   if (quiz.grade === null) issues.push({ where: 'settings', message: 'Choose a grade' })
   if (!quiz.topicId) issues.push({ where: 'settings', message: 'Choose a main topic' })
   if (!quiz.subtopicIds.length) issues.push({ where: 'settings', message: 'Choose at least one subtopic' })
@@ -154,6 +157,7 @@ export function toPublishable(quiz: EditorQuiz): { ok: true; data: Publishable }
   return {
     ok: true,
     data: {
+      name: quiz.name.trim(),
       grade: quiz.grade!,
       topicId: quiz.topicId,
       subtopicIds: quiz.subtopicIds,
@@ -204,5 +208,5 @@ export function fromQuestions(questions: Question[]): EditorQuestion[] {
 
 /** Stable fingerprint of what students would receive, to skip creating identical versions. */
 export function fingerprint(p: Publishable): string {
-  return JSON.stringify([p.grade, p.topicId, [...p.subtopicIds].sort(), p.durationMin, p.questions])
+  return JSON.stringify([p.name, p.grade, p.topicId, [...p.subtopicIds].sort(), p.durationMin, p.questions])
 }

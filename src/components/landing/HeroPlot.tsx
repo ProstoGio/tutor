@@ -149,13 +149,14 @@ export function HeroPlot() {
 
       {/* Legend */}
       <g transform={`translate(${GRID.x} ${H - 14})`} className="hero-plot__legend">
-        <text x="0" y="0">
+        {/* "Less" ends where the squares start, so a longer word (ნაკლები) never runs into them. */}
+        <text x="-6" y="0" textAnchor="end">
           {t('Less')}
         </text>
         {fill.map((f, i) => (
-          <rect key={i} x={34 + i * 16} y="-10" width="12" height="12" rx="2.5" fill={f} stroke={i === 0 ? 'var(--rule)' : 'none'} />
+          <rect key={i} x={i * 16} y="-10" width="12" height="12" rx="2.5" fill={f} stroke={i === 0 ? 'var(--rule)' : 'none'} />
         ))}
-        <text x={34 + 4 * 16 + 4} y="0">
+        <text x={4 * 16 + 4} y="0">
           {t('More')}
         </text>
       </g>

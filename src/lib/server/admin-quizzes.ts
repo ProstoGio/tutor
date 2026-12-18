@@ -14,19 +14,21 @@ import {
   type PublishIssue,
 } from '../quiz-editor'
 import type { Grade } from '../school-year'
+import { orderKey, quizTitle, type QuizOrder } from '../quizzes'
 
 /* Quiz storage (admin side). Callers must have passed requireAdmin() first.
 
    quizzes/{id}                 summary students may be shown (no answers):
-                                { number, status: draft|published|archived, currentVersion,
+                                { name, status: draft|published|archived, currentVersion,
                                   grade, topicId, subtopicIds, topicName, subtopicNames, durationMin,
                                   questionCount, totalPoints,            ← from the PUBLISHED version
-                                  draft: { grade, topicId, questionCount, updatedAt }, ← admin list only
+                                  draft: { name, grade, topicId, questionCount, updatedAt }, ← admin list only
                                   unpublishedChanges, lastFingerprint, attemptCount, createdAt, updatedAt }
    quizzes/{id}/private/draft   { quiz: EditorQuiz }  the builder's working copy (answers included)
    quizzes/{id}/versions/{v}    immutable: { questions (with answers), grade, topic…, durationMin, publishedAt }
-   quizNumbers/{n}              { quizId }  reservation: a number belongs to one quiz, across all grades
-   counters/quizNumber          { next }                                                           */
+   quizOrders/{hash}            the admin's drag order per filter (see lib/quizzes.ts)
+   Quizzes made before names existed have a `number` instead (shown as "ქვიზი N5"); their
+   quizNumbers/{n} reservations are removed when they are deleted.                               */
 
 export interface Taxonomy {
   topics: { id: string; name: string; grades: number[]; archived: boolean }[]
@@ -58,7 +60,8 @@ export type QuizAdminStatus = 'draft' | 'published' | 'archived'
 
 export interface AdminQuizRow {
   id: string
-  number: number
+  name: string
+  createdAt: string
   status: QuizAdminStatus
   grade: number | null
   topicId: string
@@ -81,7 +84,8 @@ export async function listAdminQuizzes(): Promise<AdminQuizRow[]> {
       const published = d.status !== 'draft'
       return {
         id: doc.id,
-        number: typeof d.number === 'number' ? d.number : 0,
+        name: quizTitle(published ? d.name : d.draft?.name, d.number),
+        createdAt: iso(d.createdAt),
         status: (['draft', 'published', 'archived'].includes(d.status) ? d.status : 'draft') as QuizAdminStatus,
         grade: published ? (d.grade ?? null) : (d.draft?.grade ?? null),
         topicId: String((published ? d.topicId : d.draft?.topicId) ?? ''),
@@ -94,14 +98,12 @@ export async function listAdminQuizzes(): Promise<AdminQuizRow[]> {
         updatedAt: iso(d.updatedAt),
       }
     })
-    .sort((a, b) => b.number - a.number)
 }
 
 /* ---------- editor ---------- */
 
 export interface EditorLoad {
   id: string
-  number: number
   status: QuizAdminStatus
   version: number
   unpublishedChanges: boolean
@@ -132,16 +134,16 @@ export async function readQuizForEditor(id: string): Promise<EditorLoad | null> 
   let quiz: EditorQuiz | null = draft.exists ? (draft.data()!.quiz as EditorQuiz) : null
   if (!quiz && d.currentVersion) {
     const v = (await ref.collection('versions').doc(String(d.currentVersion)).get()).data()
-    if (v) quiz = { number: d.number, grade: v.grade, topicId: v.topicId, subtopicIds: v.subtopicIds, durationMin: v.durationMin, questions: fromQuestions(v.questions) }
+    if (v) quiz = { name: '', grade: v.grade, topicId: v.topicId, subtopicIds: v.subtopicIds, durationMin: v.durationMin, questions: fromQuestions(v.questions) }
   }
   return {
     id,
-    number: d.number,
     status: d.status,
     version: Number(d.currentVersion ?? 0),
     unpublishedChanges: d.unpublishedChanges === true,
     attemptCount: await checkedAttemptCount(ref, Number(d.attemptCount ?? 0)),
-    quiz: { ...(quiz ?? emptyQuiz()), number: d.number },
+    // Old quizzes had only a number: start their name as "ქვიზი N5" so the tutor can rename them.
+    quiz: { ...(quiz ?? emptyQuiz()), name: quiz?.name || (typeof d.number === 'number' ? quizTitle('', d.number) : '') },
   }
 }
 
@@ -156,24 +158,6 @@ export class QuizError extends Error {
 }
 
 const validId = (id: string) => /^[A-Za-z0-9_-]{1,128}$/.test(id)
-
-/** Picks the quiz number inside a transaction: the requested one if free, else the next free one. */
-async function claimNumber(tx: FirebaseFirestore.Transaction, quizId: string, requested: number | null, current: number | null) {
-  const numbers = db().collection('quizNumbers')
-  if (requested !== null) {
-    if (requested === current) return { number: requested, counter: null }
-    const taken = await tx.get(numbers.doc(String(requested)))
-    if (taken.exists && taken.data()!.quizId !== quizId) throw new QuizError(`Quiz N${requested} already exists. Choose another number or leave it empty.`, 'number')
-    return { number: requested, counter: null }
-  }
-  if (current !== null) return { number: current, counter: null }
-  const counterRef = db().doc('counters/quizNumber')
-  let next = Number((await tx.get(counterRef)).data()?.next ?? 1)
-  for (let i = 0; i < 200; i++, next++) {
-    if (!(await tx.get(numbers.doc(String(next)))).exists) return { number: next, counter: next + 1 }
-  }
-  throw new QuizError('Couldn’t find a free quiz number. Enter one by hand.', 'number')
-}
 
 /** Cleans the draft: drops untouched questions so the stored draft matches what the admin wrote. */
 function cleanDraft(q: EditorQuiz): EditorQuiz {
@@ -196,7 +180,6 @@ async function checkTaxonomy(grade: Grade, topicId: string, subtopicIds: string[
 
 export interface SaveResult {
   id: string
-  number: number
   status: QuizAdminStatus
   version: number
   published: boolean
@@ -226,11 +209,10 @@ export async function saveQuiz(idOrNull: string | null, input: EditorQuiz, actor
     const snap = await tx.get(ref)
     if (idOrNull && !snap.exists) throw new QuizError('This quiz was deleted.')
     const cur = snap.data() ?? {}
-    const currentNumber = typeof cur.number === 'number' ? cur.number : null
-    const claim = await claimNumber(tx, ref.id, draft.number, currentNumber)
 
     const now = FieldValue.serverTimestamp()
     const summary = {
+      name: draft.name.trim(),
       grade: draft.grade,
       topicId: draft.topicId,
       durationMin: draft.durationMin,
@@ -240,7 +222,6 @@ export async function saveQuiz(idOrNull: string | null, input: EditorQuiz, actor
     let version = Number(cur.currentVersion ?? 0)
     let status: QuizAdminStatus = cur.status ?? 'draft'
     const update: Record<string, unknown> = {
-      number: claim.number,
       draft: summary,
       updatedAt: now,
       updatedBy: actor,
@@ -255,7 +236,6 @@ export async function saveQuiz(idOrNull: string | null, input: EditorQuiz, actor
         tx.create(ref.collection('versions').doc(String(version)), {
           ...ready.data,
           ...names,
-          number: claim.number,
           version,
           publishedAt: now,
           publishedBy: actor,
@@ -267,6 +247,7 @@ export async function saveQuiz(idOrNull: string | null, input: EditorQuiz, actor
         currentVersion: version,
         lastFingerprint: fp,
         unpublishedChanges: false,
+        name: ready.data.name,
         grade: ready.data.grade,
         topicId: ready.data.topicId,
         subtopicIds: ready.data.subtopicIds,
@@ -281,23 +262,17 @@ export async function saveQuiz(idOrNull: string | null, input: EditorQuiz, actor
 
     if (!snap.exists) Object.assign(update, { status: publish ? 'published' : 'draft', attemptCount: 0, createdAt: now, createdBy: actor })
     tx.set(ref, update, { merge: true })
-    tx.set(ref.collection('private').doc('draft'), { quiz: { ...draft, number: claim.number }, updatedAt: now })
-
-    if (currentNumber !== claim.number) {
-      if (currentNumber !== null) tx.delete(db().doc(`quizNumbers/${currentNumber}`))
-      tx.set(db().doc(`quizNumbers/${claim.number}`), { quizId: ref.id })
-    }
-    if (claim.counter !== null) tx.set(db().doc('counters/quizNumber'), { next: claim.counter }, { merge: true })
+    tx.set(ref.collection('private').doc('draft'), { quiz: draft, updatedAt: now })
     if (publish) {
       tx.create(db().collection('adminAuditLogs').doc(), {
         action: 'quiz.publish',
         actor,
         target: `quizzes/${ref.id}`,
-        after: { number: claim.number, version },
+        after: { name: ready?.ok ? ready.data.name : draft.name, version },
         at: now,
       })
     }
-    return { id: ref.id, number: claim.number, status, version, published: publish }
+    return { id: ref.id, status, version, published: publish }
   })
   // Pictures taken out of the quiz (and never published) go now; the daily sweep catches the rest.
   await pruneQuizImages(ref.id, imagesBefore).catch((error) => logError('quiz: prune images', error))
@@ -345,9 +320,17 @@ export async function deleteQuiz(id: string, actor: string): Promise<void> {
       action: 'quiz.delete',
       actor,
       target: `quizzes/${id}`,
-      before: { number: d.number ?? null, status: d.status ?? null, pictures: images.size },
+      before: { name: quizTitle(d.name, d.number), status: d.status ?? null, pictures: images.size },
       at: FieldValue.serverTimestamp(),
     })
   })
 }
 
+
+/** Saves the admin's drag order for one filter (grade + topic + subtopics). Quizzes left out of it
+ *  (made later) show on top until placed. */
+export async function saveQuizOrder(order: QuizOrder, actor: string): Promise<void> {
+  const subtopicIds = [...order.subtopicIds].sort()
+  const id = createHash('sha256').update(orderKey(order.grade, order.topicId, subtopicIds)).digest('hex').slice(0, 40)
+  await db().doc(`quizOrders/${id}`).set({ ...order, subtopicIds, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor })
+}

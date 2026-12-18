@@ -18,6 +18,7 @@ import {
 import { questionSchema, toPublicQuestion, type PublicQuestion, type Question } from '../schema'
 import { schoolYearOf, tbilisiDay, type Grade } from '../school-year'
 import { db } from './firebase'
+import { quizTitle } from '../quizzes'
 import { logError } from './http'
 
 /* Student quiz attempts, server side. Every function takes the uid from the verified session —
@@ -54,7 +55,7 @@ export async function readVersion(quizId: string, version: number): Promise<Vers
     public: questions.map(toPublicQuestion),
     header: {
       id: quizId,
-      number: Number(d.number ?? 0),
+      name: quizTitle(d.name, d.number),
       topicName: typeof d.topicName === 'string' ? d.topicName : 'Topic',
       subtopicNames: Array.isArray(d.subtopicNames) ? d.subtopicNames.filter((s: unknown) => typeof s === 'string') : [],
       durationMin: Number(d.durationMin ?? 0),
@@ -114,7 +115,7 @@ export async function startAttempt(uid: string, grade: Grade, quizId: string): P
     tx.create(ref, {
       uid,
       quizId,
-      quizNumber: version.header.number,
+      quizName: version.header.name,
       version: q.currentVersion,
       grade,
       round: resetCount + 1,
@@ -213,7 +214,7 @@ export async function finishAttempt(uid: string, attemptId: string, raw?: unknow
     if (!year.exists) tx.set(yearRef, { grade: a.grade, startedAt: submittedAt })
     tx.set(yearRef.collection('activity').doc(attemptId), {
       quizId: a.quizId,
-      quizNumber: version.header.number,
+      quizName: version.header.name,
       topicName: version.header.topicName,
       subtopicNames: version.header.subtopicNames,
       day,

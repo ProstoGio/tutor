@@ -16,6 +16,7 @@ const single = (): EditorQuestion => ({
 
 const ready = (over: Partial<EditorQuiz> = {}): EditorQuiz => ({
   ...emptyQuiz(),
+  name: 'Free fall',
   grade: 10,
   topicId: 'kinematics',
   subtopicIds: ['kinematics--free-fall'],
@@ -28,7 +29,7 @@ describe('toPublishable', () => {
   it('lists every missing setting', () => {
     const r = toPublishable(emptyQuiz())
     expect(r.ok).toBe(false)
-    if (!r.ok) expect(r.issues.map((i) => i.message)).toEqual(['Choose a grade', 'Choose a main topic', 'Choose at least one subtopic', 'Add at least one question'])
+    if (!r.ok) expect(r.issues.map((i) => i.message)).toEqual(['Give the quiz a name', 'Choose a grade', 'Choose a main topic', 'Choose at least one subtopic', 'Add at least one question'])
   })
 
   it('drops the untouched trailing question and empty options', () => {

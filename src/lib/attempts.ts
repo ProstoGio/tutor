@@ -2,7 +2,7 @@
 
    quizAttempts/{quizId}_{uid}_{round}   one attempt; round = resets so far + 1, so starting twice
                                           (double click, two tabs) can only ever create one document.
-     { uid, quizId, quizNumber, version, grade, round, status: "in_progress" | "submitted",
+     { uid, quizId, quizName, version, grade, round, status: "in_progress" | "submitted",
        order[qid] (this student's question order), startedAt, deadline, answers{qid: value}, updatedAt,
        ── after submission ──  submittedAt, endedBy, results{qid}, correct, incorrect, unanswered,
                                pending, pointsAwarded, pointsPossible, scorePct|null, timeSpentSec, day, yearId }
@@ -173,7 +173,7 @@ export function markStatus(awarded: number, possible: number): QuestionResult['s
 
 export interface QuizHeader {
   id: string
-  number: number
+  name: string
   topicName: string
   subtopicNames: string[]
   durationMin: number

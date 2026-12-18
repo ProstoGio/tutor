@@ -5,7 +5,7 @@ import { DEFAULT_CALENDAR_SETTINGS as S } from '@/lib/school-year'
 const item = (day: string, over: Partial<ActivityItem> = {}): ActivityItem => ({
   attemptId: `${day}-${Math.random()}`,
   quizId: 'q',
-  quizNumber: 1,
+  quizName: 'Free fall',
   topicName: 'Kinematics',
   subtopicNames: [],
   day,

@@ -115,8 +115,8 @@ const START = Date.parse('2026-12-17T10:00:00Z')
 
 function seed() {
   fake = fakeFirestore({
-    'quizzes/qz': { status: 'published', grade: 10, currentVersion: 1, attemptCount: 0, number: 7 },
-    'quizzes/qz/versions/1': { number: 7, topicName: 'Mechanics', subtopicNames: ['Forces'], durationMin: 10, questions },
+    'quizzes/qz': { status: 'published', grade: 10, currentVersion: 1, attemptCount: 0, name: 'Forces check' },
+    'quizzes/qz/versions/1': { name: 'Forces check', topicName: 'Mechanics', subtopicNames: ['Forces'], durationMin: 10, questions },
     'quizzes/g9': { status: 'published', grade: 9, currentVersion: 1 },
     'quizzes/draft': { status: 'draft', grade: 10, currentVersion: 1 },
   })
@@ -186,7 +186,7 @@ describe('attempt server flow', () => {
     expect(attempt).toMatchObject({ status: 'submitted', endedBy: 'submitted', correct: 3, pending: 1, scorePct: 100, timeSpentSec: 125 })
     expect(fake.store.get('users/u1/quizStatus/qz')).toMatchObject({ state: 'completed', scorePct: 100 })
     expect(fake.store.get(`users/u1/years/2026-2027/activity/${attemptId}`)).toMatchObject({
-      quizNumber: 7,
+      quizName: 'Forces check',
       day: '2026-12-17',
       status: 'awaiting-review',
       correct: 3,

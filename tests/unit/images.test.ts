@@ -43,14 +43,14 @@ describe('question pictures', () => {
     expect(editorQuizSchema.shape.questions.element.safeParse(q).success).toBe(true)
     expect(editorQuizSchema.shape.questions.element.safeParse({ ...q, image: { ...image, id: 'evil/../x' } }).success).toBe(false)
 
-    const ready = toPublishable({ number: null, grade: 10, topicId: 't', subtopicIds: ['s'], durationMin: 10, questions: [q] })
+    const ready = toPublishable({ name: 'Optics', grade: 10, topicId: 't', subtopicIds: ['s'], durationMin: 10, questions: [q] })
     if (!ready.ok) throw new Error('not publishable')
     expect(ready.data.questions[0].image).toEqual(image)
     expect(toPublicQuestion(questionSchema.parse(ready.data.questions[0])).image).toEqual(image)
 
     // A picture alone is enough to keep a question when saving.
     const pictureOnly = { ...emptyQuestion('single'), image }
-    const draft = toPublishable({ number: null, grade: 10, topicId: 't', subtopicIds: ['s'], durationMin: 10, questions: [pictureOnly] })
+    const draft = toPublishable({ name: 'Optics', grade: 10, topicId: 't', subtopicIds: ['s'], durationMin: 10, questions: [pictureOnly] })
     expect(draft.ok).toBe(false)
     if (!draft.ok) expect(draft.issues.some((i) => i.where === pictureOnly.id)).toBe(true)
   })

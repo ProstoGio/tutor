@@ -1,7 +1,7 @@
 'use client'
-import { useLang, useT } from '@/components/LangProvider'
+import { useT } from '@/components/LangProvider'
 import { ArrowRight, CircleCheck, Clock, ListChecks, Sigma } from 'lucide-react'
-import { quizTitle, type QuizListItem } from '@/lib/quizzes'
+import type { QuizListItem } from '@/lib/quizzes'
 import { ButtonLink } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
 import { StartButton } from '../attempt/StartButton'
@@ -10,12 +10,11 @@ import { Countdown } from './Countdown'
 /** The compact details window opened from a quiz row, with the one big action. */
 export function QuizDetails({ quiz, serverNow, onClose }: { quiz: QuizListItem | null; serverNow: string; onClose: () => void }) {
   const t = useT()
-  const lang = useLang()
   return (
     <Dialog
       open={quiz !== null}
       onClose={onClose}
-      title={quiz ? quizTitle(quiz.number, lang) : ''}
+      title={quiz?.name ?? ''}
       footer={
         quiz && (
           <div className="qd__actions">

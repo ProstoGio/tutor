@@ -38,11 +38,7 @@ export function TopicsManager({ topics }: { topics: TopicRow[] }) {
       return next
     })
 
-  // The name in the interface language first, the other one under it.
-  const names = (r: { name: string; nameKa: string }) => {
-    const ka = r.nameKa || r.name
-    return lang === 'ka' ? { main: ka, other: ka !== r.name ? r.name : '' } : { main: r.name, other: r.nameKa && r.nameKa !== r.name ? r.nameKa : '' }
-  }
+  const names = (r: { name: string; nameKa: string }) => ({ main: r.nameKa || r.name })
 
   async function move(kind: TopicKind, id: string, step: -1 | 1) {
     setMoving(`${id}:${step}`)
@@ -110,7 +106,6 @@ export function TopicsManager({ topics }: { topics: TopicRow[] }) {
                   <ChevronDown size={18} className="tpa__chev" aria-hidden="true" />
                   <span className="tpa__names">
                     <span className="tpa__name">{n.main}</span>
-                    {n.other && <span className="tpa__other">{n.other}</span>}
                     <span className="tpa__meta">
                       {plural(tp.subtopics.length, 'subtopic', 'subtopics', lang)}
                       {tp.quizCount > 0 && ` · ${plural(tp.quizCount, 'quiz', 'quizzes', lang)}`}
@@ -145,7 +140,6 @@ export function TopicsManager({ topics }: { topics: TopicRow[] }) {
                           <li key={s.id} className={s.archived ? 'tpa__sub is-archived' : 'tpa__sub'}>
                             <span className="tpa__names">
                               <span className="tpa__name">{sn.main}</span>
-                              {sn.other && <span className="tpa__other">{sn.other}</span>}
                               {s.quizCount > 0 && <span className="tpa__meta">{plural(s.quizCount, 'quiz', 'quizzes', lang)}</span>}
                             </span>
                             {gradeBadges(s.grades)}
@@ -193,15 +187,14 @@ function TopicEditor({ editing, onClose, onSaved }: { editing: Editing; onClose:
   const lang = useLang()
   const row = editing.row
   const allowed: readonly Grade[] = editing.kind === 'subtopic' ? editing.topic.grades : GRADES
-  const [name, setName] = useState(row?.name ?? '')
-  const [nameKa, setNameKa] = useState(row?.nameKa ?? '')
+  const [nameKa, setNameKa] = useState(row?.nameKa || row?.name || '')
   const [grades, setGrades] = useState<Grade[]>(row?.grades ?? (editing.kind === 'subtopic' ? [...editing.topic.grades] : []))
   const [busy, setBusy] = useState<null | 'save' | 'archive' | 'delete'>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const isTopic = editing.kind === 'topic'
-  const shownName = nameKa.trim() || name.trim()
+  const shownName = nameKa.trim()
   const title = row
     ? t(isTopic ? 'Edit topic' : 'Edit subtopic')
     : isTopic
@@ -212,7 +205,8 @@ function TopicEditor({ editing, onClose, onSaved }: { editing: Editing; onClose:
     e?.preventDefault()
     setBusy('save')
     setError(null)
-    const input = { name, nameKa, grades }
+    // Existing topics keep their stored key (an English name for the built-in ones); the Georgian name is what shows.
+    const input = { name: row?.name ?? '', nameKa, grades }
     const res =
       editing.kind === 'topic'
         ? await saveTopicAction(row?.id ?? null, input)
@@ -281,13 +275,8 @@ function TopicEditor({ editing, onClose, onSaved }: { editing: Editing; onClose:
     >
       <form className="tpa__form" onSubmit={save} noValidate>
         <label className="notes-field">
-          <span className="notes-field__label">{t('Name in English')}</span>
-          <input className="input" value={name} maxLength={80} autoComplete="off" onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="notes-field">
-          <span className="notes-field__label">{t('Name in Georgian')}</span>
-          <input className="input" lang="ka" value={nameKa} maxLength={80} autoComplete="off" onChange={(e) => setNameKa(e.target.value)} />
-          <span className="notes-field__hint">{t('Each language shows its own name. Fill in at least one; it’s used for both if the other is empty.')}</span>
+          <span className="notes-field__label">{t('Name')}</span>
+          <input className="input" value={nameKa} maxLength={80} autoComplete="off" onChange={(e) => setNameKa(e.target.value)} />
         </label>
 
         <fieldset className="tpa__gradeset">

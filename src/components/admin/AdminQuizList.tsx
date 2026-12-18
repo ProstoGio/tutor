@@ -1,10 +1,13 @@
 'use client'
 import { plural } from '@/lib/activity'
 import { useLang, useT } from '@/components/LangProvider'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, Reorder, useDragControls } from 'motion/react'
 import Link from 'next/link'
-import { Check, Clock, ListChecks, Plus, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Check, Clock, Equal, ListChecks, Plus, Undo2, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { saveQuizOrderAction } from '@/app/admin/quizzes/actions'
+import { useToast } from '@/components/ui/Toast'
+import { findOrder, mergeOrder, orderKey, sortByOrder, type QuizOrder } from '@/lib/quizzes'
 import { GRADES } from '@/lib/school-year'
 import type { AdminQuizRow, Taxonomy } from '@/lib/server/admin-quizzes'
 
@@ -28,14 +31,83 @@ function StatusBadge({ q }: { q: AdminQuizRow }) {
   )
 }
 
-export function AdminQuizList({ quizzes, taxonomy }: { quizzes: AdminQuizRow[]; taxonomy: Taxonomy }) {
+/** One quiz in the list. Only the ≡ handle starts a drag, so the row stays a normal link. */
+function QuizItem({ q, onMove, onDragStart, onDragEnd }: { q: AdminQuizRow; onMove: (id: string, by: number | 'start' | 'end') => void; onDragStart: () => void; onDragEnd: () => void }) {
+  const t = useT()
+  const controls = useDragControls()
+  const [lifted, setLifted] = useState(false)
+
+  // Arrow keys on the handle move the quiz (Home/End: to the top or bottom). Stopped here so the
+  // group's own keyboard handling doesn't also move focus.
+  function onKey(e: KeyboardEvent<HTMLButtonElement>) {
+    const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : e.key === 'Home' ? 'start' : e.key === 'End' ? 'end' : null
+    if (by === null) return
+    e.preventDefault()
+    e.stopPropagation()
+    onMove(q.id, by)
+  }
+
+  return (
+    <Reorder.Item
+      value={q.id}
+      className="aq__item"
+      dragListener={false}
+      dragControls={controls}
+      tabIndex={-1}
+      data-lifted={lifted || undefined}
+      onDragStart={() => {
+        setLifted(true)
+        onDragStart()
+      }}
+      onDragEnd={() => {
+        setLifted(false)
+        onDragEnd()
+      }}
+      whileDrag={{ scale: 1.015, boxShadow: '0 18px 40px -12px rgb(var(--ink-rgb) / 0.28)', cursor: 'grabbing' }}
+      transition={{ type: 'spring', stiffness: 520, damping: 40 }}
+    >
+      <button
+        type="button"
+        className="aq__handle"
+        aria-label={t('Move {quiz}', { quiz: q.name })}
+        aria-describedby="aq-order-hint"
+        title={t('Drag to reorder')}
+        onPointerDown={(e) => {
+          e.preventDefault()
+          controls.start(e)
+        }}
+        onKeyDown={onKey}
+      >
+        <Equal size={20} aria-hidden="true" />
+      </button>
+      <Link href={`/admin/quizzes/${q.id}`} className="roster__row aq__row" draggable={false}>
+        <span className="person__text">
+          <span className="person__name">{q.name}</span>
+          <span className="person__meta">{q.grade ? t('Grade {n}', { n: q.grade }) : t('No grade yet')}</span>
+        </span>
+        <span className="aq__facts">
+          <span>
+            <ListChecks size={14} aria-hidden="true" /> {q.questionCount}
+          </span>
+          <span>
+            <Clock size={14} aria-hidden="true" /> {t('{n} min', { n: q.durationMin })}
+          </span>
+        </span>
+        <StatusBadge q={q} />
+      </Link>
+    </Reorder.Item>
+  )
+}
+
+export function AdminQuizList({ quizzes, taxonomy, orders: savedOrders }: { quizzes: AdminQuizRow[]; taxonomy: Taxonomy; orders: QuizOrder[] }) {
   const t = useT()
   const lang = useLang()
+  const toast = useToast()
   const [status, setStatus] = useState<(typeof STATUS)[number]['value']>('all')
   const [grade, setGrade] = useState<number | null>(null)
   const [topicId, setTopicId] = useState<string | null>(null)
   const [subIds, setSubIds] = useState<string[]>([])
-  const topicNames = useMemo(() => new Map(taxonomy.topics.map((t) => [t.id, t.name])), [taxonomy])
+  const [orders, setOrders] = useState(savedOrders)
 
   // Topic counts follow the grade filter, so the list on the left shows what's actually there.
   const inGrade = useMemo(() => quizzes.filter((q) => grade === null || q.grade === grade), [quizzes, grade])
@@ -54,16 +126,76 @@ export function AdminQuizList({ quizzes, taxonomy }: { quizzes: AdminQuizRow[]; 
         .map((s) => ({ ...s, count: inGrade.filter((q) => q.subtopicIds.includes(s.id)).length })),
     [taxonomy, topicId, grade, inGrade],
   )
-  const shown = useMemo(
+  // Every quiz of this filter in the saved order (status aside: drafts and published share one order).
+  const full = useMemo(
     () =>
-      inGrade.filter(
-        (q) =>
-          (status === 'all' || q.status === status) &&
-          (!topicId || q.topicId === topicId) &&
-          (!subIds.length || q.subtopicIds.some((s) => subIds.includes(s))),
+      sortByOrder(
+        inGrade.filter((q) => (!topicId || q.topicId === topicId) && (!subIds.length || q.subtopicIds.some((s) => subIds.includes(s)))),
+        findOrder(orders, grade, topicId, subIds),
       ),
-    [inGrade, status, topicId, subIds],
+    [inGrade, topicId, subIds, orders, grade],
   )
+  const shown = useMemo(() => full.filter((q) => status === 'all' || q.status === status), [full, status])
+
+  /* ---------- ordering: saved per filter, a moment after the last move ---------- */
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [undo, setUndo] = useState<{ key: string; order: QuizOrder } | null>(null)
+  const dragging = useRef(false)
+  const pending = useRef<QuizOrder | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const viewKey = orderKey(grade, topicId, subIds)
+
+  const putOrder = (order: QuizOrder) =>
+    setOrders((all) => [...all.filter((o) => orderKey(o.grade, o.topicId, o.subtopicIds) !== orderKey(order.grade, order.topicId, order.subtopicIds)), order])
+
+  async function flush() {
+    clearTimeout(timer.current)
+    const order = pending.current
+    if (!order || dragging.current) return
+    pending.current = null
+    setSaveState('saving')
+    const res = await saveQuizOrderAction(order)
+    if (res.ok) setSaveState('saved')
+    else {
+      setSaveState('idle')
+      toast(t(res.error), 'error')
+    }
+  }
+  const scheduleSave = (order: QuizOrder) => {
+    pending.current = order
+    clearTimeout(timer.current)
+    timer.current = setTimeout(flush, 700)
+  }
+  // Leaving the page or changing the filter mid-wait still saves.
+  useEffect(() => () => void flush(), [viewKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function reorder(shownIds: string[]) {
+    const before = full.map((q) => q.id)
+    const ids = mergeOrder(before, shownIds)
+    if (ids.every((id, i) => id === before[i])) return
+    const base = { grade, topicId, subtopicIds: subIds }
+    // Undo goes back to how this view looked before the latest run of moves (one drag, or arrow
+    // presses close together): a run starts when nothing is waiting to be saved.
+    if (!pending.current) setUndo({ key: viewKey, order: { ...base, ids: before } })
+    putOrder({ ...base, ids })
+    scheduleSave({ ...base, ids })
+  }
+
+  function move(id: string, by: number | 'start' | 'end') {
+    const ids = shown.map((q) => q.id)
+    const from = ids.indexOf(id)
+    const to = by === 'start' ? 0 : by === 'end' ? ids.length - 1 : Math.min(ids.length - 1, Math.max(0, from + by))
+    if (from < 0 || to === from) return
+    ids.splice(to, 0, ...ids.splice(from, 1))
+    reorder(ids)
+  }
+
+  function undoMove() {
+    if (!undo || undo.key !== viewKey) return
+    putOrder(undo.order)
+    scheduleSave(undo.order)
+    setUndo(null)
+  }
   const filtered = status !== 'all' || grade !== null || topicId !== null
 
   function chooseGrade(g: number | null) {
@@ -188,28 +320,47 @@ export function AdminQuizList({ quizzes, taxonomy }: { quizzes: AdminQuizRow[]; 
       ) : shown.length === 0 ? (
         <div className="admin-empty">{t('No quizzes match these filters.')}</div>
       ) : (
-        <ul className="roster__list">
-          {shown.map((q) => (
-            <li key={q.id}>
-              <Link href={`/admin/quizzes/${q.id}`} className="roster__row aq__row">
-                <span className="aq__number num">N{q.number}</span>
-                <span className="person__text">
-                  <span className="person__name">{t(topicNames.get(q.topicId) ?? 'No topic yet')}</span>
-                  <span className="person__meta">{q.grade ? t('Grade {n}', { n: q.grade }) : t('No grade yet')}</span>
-                </span>
-                <span className="aq__facts">
-                  <span>
-                    <ListChecks size={14} aria-hidden="true" /> {q.questionCount}
-                  </span>
-                  <span>
-                    <Clock size={14} aria-hidden="true" /> {t('{n} min', { n: q.durationMin })}
-                  </span>
-                </span>
-                <StatusBadge q={q} />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="aq__orderbar">
+            <p id="aq-order-hint" className="aq__hint">
+              {t('Drag ≡ to change the order, or focus it and use the arrow keys. Each filter keeps its own order; students see it too.')}
+            </p>
+            <AnimatePresence initial={false}>
+              {saveState !== 'idle' && undo?.key === viewKey && (
+                <motion.p
+                  className="aq__saved"
+                  aria-live="polite"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                >
+                  {saveState === 'saving' ? t('Saving order…') : t('Order saved')}
+                  {saveState === 'saved' && (
+                    <button type="button" className="qs__clear" onClick={undoMove}>
+                      <Undo2 size={14} aria-hidden="true" /> {t('Undo')}
+                    </button>
+                  )}
+                </motion.p>
+              )}
+            </AnimatePresence>
+          </div>
+          <Reorder.Group axis="y" values={shown.map((q) => q.id)} onReorder={reorder} className="roster__list aq__list">
+            {shown.map((q) => (
+              <QuizItem
+                key={q.id}
+                q={q}
+                onMove={move}
+                onDragStart={() => {
+                  dragging.current = true
+                }}
+                onDragEnd={() => {
+                  dragging.current = false
+                  void flush()
+                }}
+              />
+            ))}
+          </Reorder.Group>
+        </>
       )}
       </section>
     </div>

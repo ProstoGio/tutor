@@ -16,7 +16,7 @@ Dates that decide school years are Tbilisi calendar days (`"YYYY-MM-DD"`); schoo
 | `users/{uid}/private/contact` | `dateOfBirth`, `phone` | the student (own), admins; never in lists |
 | `users/{uid}/private/tutor` | `firstLessonOn`, `yearStarts{yearId: day}`, `notes` | admins only |
 | `users/{uid}/years/{yearId}` | `grade` the student was in that school year, `startedAt` | the student, admins |
-| `users/{uid}/years/{yearId}/activity/{attemptId}` | one summary per finished attempt: quiz number, topic, `day`, `submittedAt`, `status` (`graded` / `awaiting-review`), counts of correct / incorrect / unanswered / pending, points, `scorePct`, `timeSpentSec` | the student, admins |
+| `users/{uid}/years/{yearId}/activity/{attemptId}` | one summary per finished attempt: quiz name (`quizName`; older ones have `quizNumber`), topic, `day`, `submittedAt`, `status` (`graded` / `awaiting-review`), counts of correct / incorrect / unanswered / pending, points, `scorePct`, `timeSpentSec` | the student, admins |
 | `users/{uid}/quizStatus/{quizId}` | `state` (`in_progress` / `completed`), `attemptId`, `deadline`, `resetCount`, `scorePct` | server only (drives the quiz cards) |
 
 `status` is `active`, `awaiting-12-decision` (11th grader after 1 September who hasn't been confirmed
@@ -30,18 +30,18 @@ year, so a past year is never rewritten when a new one starts.
 
 | Path | What it holds |
 |---|---|
-| `quizzes/{quizId}` | summary for lists (no answers): `number`, `status` (`draft` / `published` / `archived`), `currentVersion`, grade, topic and subtopics, `durationMin`, `questionCount`, `totalPoints`, `unpublishedChanges`, `attemptCount`, timestamps |
+| `quizzes/{quizId}` | summary for lists (no answers): `name` (quizzes made before names have `number` and show as "ქვიზი N5"), `status` (`draft` / `published` / `archived`), `currentVersion`, grade, topic and subtopics, `durationMin`, `questionCount`, `totalPoints`, `unpublishedChanges`, `attemptCount`, timestamps |
 | `quizzes/{quizId}/private/draft` | the editor's working copy, answers included |
 | `quizzes/{quizId}/versions/{n}` | immutable published version: questions with answers and marking rules |
-| `quizNumbers/{n}` | `{ quizId }`: a quiz number belongs to one quiz across all grades |
-| `counters/quizNumber` | `{ next }` for the next free number |
+| `quizOrders/{hash}` | the admin's drag order for one filter: `{ grade \| null, topicId \| null, subtopicIds, ids }`. Quizzes not in `ids` (newer) show first. Students get their grade's orders, falling back to the all-grades one |
+| `quizNumbers/{n}`, `counters/quizNumber` | legacy from numbered quizzes; no longer written. A deleted old quiz frees its `quizNumbers` doc |
 | `questionImages/{imageId}` | a question's picture (bytes, type, size, `uploadedBy`, `uploadedAt`); served by `/api/images/{id}` |
 | `topics/{id}`, `subtopics/{id}` | physics topics and subtopics with the grades they belong to |
 
 Publishing creates a new version; attempts point at the version they were started on, so editing a
 quiz never changes a result already given. `attemptCount` goes up when an attempt starts and is
 recounted from `quizAttempts` when a student is removed or the quiz is opened in the editor. A quiz
-with real attempts can only be archived; one without can be deleted with its versions, draft, number
+with real attempts can only be archived; one without can be deleted with its versions, draft, old number reservation
 and pictures.
 
 ## Attempts
@@ -82,6 +82,6 @@ $CRON_SECRET`. It:
 
 - **Student:** sign-in account, `users/{uid}` and everything under it, and their `quizAttempts`; the
   quizzes they took are recounted. An audit entry stays.
-- **Quiz:** only without attempts (otherwise archive): versions, draft, number and pictures.
+- **Quiz:** only without attempts (otherwise archive): versions, draft, pictures (and an old quiz's number reservation).
 - **Picture:** with its quiz, when taken out of a draft that was never published, or by the daily
   job when nothing uses it.

@@ -45,6 +45,9 @@ const MAX_NAME = 80
 const order = (d: FirebaseFirestore.DocumentData) => (typeof d.order === 'number' ? d.order : 0)
 const gradesOf = (v: unknown): Grade[] => (Array.isArray(v) ? GRADES.filter((g) => v.includes(g)) : [])
 const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase()
+/** The name the site shows (Georgian), for duplicate checks. */
+const shown = (d: FirebaseFirestore.DocumentData) => String(d.nameKa || kaTopics[String(d.name ?? '')] || d.name || '')
+const shownInput = (i: TopicInput) => i.nameKa || i.name
 
 function audit(batch: FirebaseFirestore.WriteBatch, entry: Record<string, unknown>) {
   batch.create(db().collection('adminAuditLogs').doc(), { ...entry, at: FieldValue.serverTimestamp() })
@@ -149,7 +152,7 @@ const subtopicsOf = async (topicId: string) => (await db().collection('subtopics
 export async function saveTopic(id: string | null, raw: unknown, actor: string): Promise<{ id: string }> {
   const input = cleanInput(raw)
   const all = await db().collection('topics').get()
-  if (all.docs.some((d) => d.id !== id && sameName(String(d.data().name ?? ''), input.name)))
+  if (all.docs.some((d) => d.id !== id && sameName(shown(d.data()), shownInput(input))))
     throw new TopicError('A topic with this name already exists.')
 
   const batch = db().batch()
@@ -184,7 +187,7 @@ export async function saveSubtopic(topicId: string, id: string | null, raw: unkn
   const topic = await topicDoc(topicId)
   const input = cleanInput(raw, gradesOf(topic.d.grades))
   const siblings = await subtopicsOf(topicId)
-  if (siblings.some((d) => d.id !== id && sameName(String(d.data().name ?? ''), input.name)))
+  if (siblings.some((d) => d.id !== id && sameName(shown(d.data()), shownInput(input))))
     throw new TopicError('This topic already has a subtopic with this name.')
 
   const batch = db().batch()

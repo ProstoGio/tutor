@@ -1,6 +1,7 @@
 import 'server-only'
 import { Timestamp } from 'firebase-admin/firestore'
 import { db } from './firebase'
+import { quizTitle } from '../quizzes'
 import type { ActivityItem, ActivityStatus, EndedBy } from '../activity'
 import {
   DEFAULT_CALENDAR_SETTINGS,
@@ -42,7 +43,7 @@ export function toActivityItem(id: string, d: FirebaseFirestore.DocumentData): A
   return {
     attemptId: id,
     quizId: str(d.quizId),
-    quizNumber: num(d.quizNumber),
+    quizName: quizTitle(d.quizName, d.quizNumber),
     topicName: str(d.topicName) || 'Untitled topic',
     subtopicNames: Array.isArray(d.subtopicNames) ? d.subtopicNames.filter((s: unknown) => typeof s === 'string') : [],
     day,

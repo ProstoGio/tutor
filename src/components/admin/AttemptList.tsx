@@ -2,7 +2,6 @@
 import { useLang, useT } from '@/components/LangProvider'
 import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
-import { quizTitle } from '@/lib/quizzes'
 import { formatWhen } from '@/lib/activity'
 import type { AttemptRow } from '@/lib/server/admin-attempts'
 
@@ -18,7 +17,7 @@ export function AttemptList({ rows, from, showStudent }: { rows: AttemptRow[]; f
           <>
             <span className="att-list__main">
               <span className="att-list__quiz">
-                {quizTitle(r.quizNumber, lang)}
+                {r.quizName}
                 {r.round > 1 && <span className="att-list__round"> · {t('attempt {n}', { n: r.round })}</span>}
               </span>
               <span className="att-list__meta">

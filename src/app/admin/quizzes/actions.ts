@@ -1,6 +1,8 @@
 'use server'
 import { editorQuizSchema, type PublishIssue } from '@/lib/quiz-editor'
-import { deleteQuiz, QuizError, saveQuiz, setQuizArchived, type QuizAdminStatus, type SaveResult } from '@/lib/server/admin-quizzes'
+import { z } from 'zod'
+import { GRADES } from '@/lib/school-year'
+import { deleteQuiz, QuizError, saveQuiz, saveQuizOrder, setQuizArchived, type QuizAdminStatus, type SaveResult } from '@/lib/server/admin-quizzes'
 import { logError } from '@/lib/server/http'
 import { ImageError, MAX_IMAGE_BYTES, saveImage } from '@/lib/server/images'
 import { AuthError, requireAdmin } from '@/lib/server/session'
@@ -57,5 +59,22 @@ export async function uploadQuestionImageAction(form: FormData): Promise<QuizAct
     if (file.size > MAX_IMAGE_BYTES) throw new ImageError('That picture is too large even after shrinking. Try a smaller one.')
     const bytes = new Uint8Array(await file.arrayBuffer())
     return saveImage(bytes, Number(form.get('w')), Number(form.get('h')), actor)
+  })
+}
+
+const quizId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)
+const orderSchema = z.object({
+  grade: z.number().int().refine((g) => (GRADES as readonly number[]).includes(g)).nullable(),
+  topicId: z.string().min(1).max(120).nullable(),
+  subtopicIds: z.array(z.string().min(1).max(160)).max(30),
+  ids: z.array(quizId).max(2000),
+})
+
+export async function saveQuizOrderAction(order: unknown): Promise<QuizActionResult<null>> {
+  return guarded('order', async (actor) => {
+    const parsed = orderSchema.safeParse(order)
+    if (!parsed.success) throw new QuizError('That order couldn’t be saved. Reload the page and try again.')
+    await saveQuizOrder(parsed.data, actor)
+    return null
   })
 }

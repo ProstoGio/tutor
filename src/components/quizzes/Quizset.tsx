@@ -10,10 +10,10 @@ import {
   filtersToQuery,
   NO_FILTERS,
   progress,
-  quizTitle,
   STATE_FILTERS,
   type QuizFilters,
   type QuizListItem,
+  type QuizOrder,
   type TopicOption,
 } from '@/lib/quizzes'
 import { Countdown } from './Countdown'
@@ -40,7 +40,6 @@ function StateIcon({ quiz }: { quiz: QuizListItem }) {
 
 function QuizRow({ quiz, serverNow, onOpen }: { quiz: QuizListItem; serverNow: string; onOpen: () => void }) {
   const t = useT()
-  const lang = useLang()
   return (
     <motion.li
       layout="position"
@@ -52,7 +51,7 @@ function QuizRow({ quiz, serverNow, onOpen }: { quiz: QuizListItem; serverNow: s
       <button type="button" className={`qrow qrow--${quiz.state}`} onClick={onOpen} aria-haspopup="dialog">
         <StateIcon quiz={quiz} />
         <span className="qrow__main">
-          <span className="qrow__title num">{quizTitle(quiz.number, lang)}</span>
+          <span className="qrow__title">{quiz.name}</span>
           <span className="qrow__topic">
             {t(quiz.topicName)}
             <span className="qrow__subs">{quiz.subtopicNames.map((n) => t(n)).join(', ')}</span>
@@ -87,18 +86,20 @@ function QuizRow({ quiz, serverNow, onOpen }: { quiz: QuizListItem; serverNow: s
   )
 }
 
-/** The quizset: topic and subtopic filters on the left, the numbered quiz list on the right.
+/** The quizset: topic and subtopic filters on the left, the quizzes in the tutor's order on the right.
  *  Filters live in the URL, so a filtered view can be bookmarked or shared. */
 export function Quizset({
   grade,
   quizzes,
   topics,
+  orders,
   initialFilters,
   serverNow,
 }: {
   grade: number
   quizzes: QuizListItem[]
   topics: TopicOption[]
+  orders: QuizOrder[]
   initialFilters: QuizFilters
   serverNow: string
 }) {
@@ -109,7 +110,7 @@ export function Quizset({
 
   const counts = useMemo(() => countQuizzes(quizzes), [quizzes])
   const stats = useMemo(() => progress(quizzes), [quizzes])
-  const shown = useMemo(() => filterQuizzes(quizzes, filters), [quizzes, filters])
+  const shown = useMemo(() => filterQuizzes(quizzes, filters, orders, grade), [quizzes, filters, orders, grade])
   const topic = topics.find((t) => t.id === filters.topicId) ?? null
   const open = quizzes.find((q) => q.id === openId) ?? null
   const filtered = filters.topicId !== null || filters.state !== 'all'

@@ -5,8 +5,10 @@ export type QuizState = 'not-started' | 'in-progress' | 'completed'
 
 export interface QuizListItem {
   id: string
-  /** Shown as "Quiz N12". Unique across all grades, so a student may see gaps (N1, N5, N12…). */
-  number: number
+  /** The name the tutor gave it. */
+  name: string
+  /** When it was created (ISO): new quizzes show first until the tutor places them. */
+  createdAt: string
   topicId: string
   topicName: string
   subtopicIds: string[]
@@ -45,14 +47,58 @@ export const STATE_FILTERS: { value: StateFilter; label: string }[] = [
   { value: 'completed', label: 'Completed' },
 ]
 
-export const quizTitle = (n: number, lang: 'en' | 'ka' = 'en') => (lang === 'ka' ? `ქვიზი N${n}` : `Quiz N${n}`)
+/** A quiz's name; quizzes made before names existed only had a number. */
+export const quizTitle = (name: unknown, legacyNumber?: unknown): string =>
+  (typeof name === 'string' && name.trim()) ||
+  (typeof legacyNumber === 'number' && legacyNumber > 0 ? `ქვიზი N${legacyNumber}` : 'უსახელო ქვიზი')
 
-export function filterQuizzes(quizzes: QuizListItem[], f: QuizFilters): QuizListItem[] {
-  return quizzes
+/* ---------- the tutor's order ----------
+   The admin drags quizzes into order separately for each filter (grade + topic + subtopics), stored
+   in quizOrders/{hash of the key} as { grade, topicId, subtopicIds, ids }. */
+
+export interface QuizOrder {
+  grade: number | null
+  topicId: string | null
+  subtopicIds: string[]
+  ids: string[]
+}
+
+export const orderKey = (grade: number | null, topicId: string | null, subtopicIds: string[]) =>
+  `${grade ?? '*'}|${topicId ?? '*'}|${[...subtopicIds].sort().join(',')}`
+
+/** The saved order for this filter; with none for one grade, the all-grades order for the same topics. */
+export function findOrder(orders: QuizOrder[], grade: number | null, topicId: string | null, subtopicIds: string[]): string[] {
+  const byKey = new Map(orders.map((o) => [orderKey(o.grade, o.topicId, o.subtopicIds), o.ids]))
+  return byKey.get(orderKey(grade, topicId, subtopicIds)) ?? byKey.get(orderKey(null, topicId, subtopicIds)) ?? []
+}
+
+/** Placed quizzes in the saved order; quizzes not placed yet (new ones) on top, newest first. */
+export function sortByOrder<T extends { id: string; createdAt: string }>(items: T[], ids: string[]): T[] {
+  const at = new Map(ids.map((id, i) => [id, i]))
+  return [...items].sort((a, b) => {
+    const ia = at.get(a.id)
+    const ib = at.get(b.id)
+    if (ia === undefined && ib === undefined) return b.createdAt.localeCompare(a.createdAt)
+    if (ia === undefined) return -1
+    if (ib === undefined) return 1
+    return ia - ib
+  })
+}
+
+/** After dragging inside a narrower view (one status), puts the moved quizzes back into the full
+ *  list for the filter: the shown quizzes keep their slots in it, in their new order. */
+export function mergeOrder(fullIds: string[], shownIds: string[]): string[] {
+  const shown = new Set(shownIds)
+  let next = 0
+  return fullIds.map((id) => (shown.has(id) ? shownIds[next++] : id))
+}
+
+export function filterQuizzes(quizzes: QuizListItem[], f: QuizFilters, orders: QuizOrder[] = [], grade: number | null = null): QuizListItem[] {
+  const shown = quizzes
     .filter((q) => !f.topicId || q.topicId === f.topicId)
     .filter((q) => !f.subtopicIds.length || q.subtopicIds.some((s) => f.subtopicIds.includes(s)))
     .filter((q) => f.state === 'all' || q.state === f.state)
-    .sort((a, b) => a.number - b.number)
+  return sortByOrder(shown, findOrder(orders, grade, f.topicId, f.subtopicIds))
 }
 
 /** Quiz counts per topic and per subtopic (ignoring the state filter, so counts don't jump around). */

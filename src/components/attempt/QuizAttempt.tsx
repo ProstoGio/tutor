@@ -1,12 +1,12 @@
 'use client'
-import { useLang, useT } from '@/components/LangProvider'
+import { useT } from '@/components/LangProvider'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Check, CloudOff, LoaderCircle, Send, Timer } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { saveAnswersAction, submitAttemptAction } from '@/app/app/quizzes/[quizId]/actions'
 import { answeredCount, isAnswered, type Answers, type LiveAttempt } from '@/lib/attempts'
-import { formatCountdown, quizTitle } from '@/lib/quizzes'
+import { formatCountdown } from '@/lib/quizzes'
 import type { AnswerValue } from '@/lib/schema'
 import { useTimeLeft } from '../quizzes/Countdown'
 import { Button } from '../ui/Button'
@@ -23,7 +23,6 @@ const SAVE_DELAY = 800
  *  The server owns the deadline and the grading; this page only draws and sends answers. */
 export function QuizAttempt({ attempt }: { attempt: LiveAttempt }) {
   const t = useT()
-  const lang = useLang()
   const { quiz, questions, attemptId } = attempt
   const router = useRouter()
   const reduce = useReducedMotion()
@@ -145,7 +144,7 @@ export function QuizAttempt({ attempt }: { attempt: LiveAttempt }) {
       <div className="qa__wrap container">
         <header className="qa__head">
           <div className="qa__title">
-            <h1>{quizTitle(quiz.number, lang)}</h1>
+            <h1>{quiz.name}</h1>
             <p>
               {t(quiz.topicName)}
               {quiz.subtopicNames.length > 0 && <span className="qa__subs">{quiz.subtopicNames.map((n) => t(n)).join(', ')}</span>}

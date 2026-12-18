@@ -27,7 +27,7 @@ const good = {
 describe('reading stored activity records', () => {
   it('parses a well-formed record', () => {
     const a = toActivityItem('att1', good)!
-    expect(a).toMatchObject({ attemptId: 'att1', quizNumber: 12, endedBy: 'time-up', scorePct: 80, submittedAt: '2026-10-14T08:30:00.000Z' })
+    expect(a).toMatchObject({ attemptId: 'att1', quizName: 'ქვიზი N12', endedBy: 'time-up', scorePct: 80, submittedAt: '2026-10-14T08:30:00.000Z' })
     expect(a.subtopicNames).toEqual(['Lenses', 'Mirrors'])
   })
 

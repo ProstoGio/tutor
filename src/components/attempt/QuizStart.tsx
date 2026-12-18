@@ -1,8 +1,7 @@
 'use client'
-import { useLang, useT } from '@/components/LangProvider'
+import { useT } from '@/components/LangProvider'
 import { ArrowLeft, Clock, ListChecks, Sigma } from 'lucide-react'
 import type { QuizHeader } from '@/lib/attempts'
-import { quizTitle } from '@/lib/quizzes'
 import { ButtonLink } from '../ui/Button'
 import { StartButton } from './StartButton'
 import './attempt.css'
@@ -10,7 +9,6 @@ import './attempt.css'
 /** Shown when a quiz link is opened before starting. Opening the page never starts the timer. */
 export function QuizStart({ quiz }: { quiz: QuizHeader }) {
   const t = useT()
-  const lang = useLang()
   return (
     <main id="main" className="app-main">
       <div className="container qstart">
@@ -19,7 +17,7 @@ export function QuizStart({ quiz }: { quiz: QuizHeader }) {
         </ButtonLink>
         <section className="qstart__card panel" aria-labelledby="qstart-title">
           <h1 id="qstart-title" className="qr__title">
-            {quizTitle(quiz.number, lang)}
+            {quiz.name}
           </h1>
           <p className="qr__topic">
             {t(quiz.topicName)}

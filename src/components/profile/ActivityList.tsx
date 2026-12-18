@@ -3,7 +3,6 @@ import { useLang, useT } from '@/components/LangProvider'
 import { AnimatePresence, motion } from 'motion/react'
 import { CalendarDays, ChevronRight, Clock, X } from 'lucide-react'
 import Link from 'next/link'
-import { quizTitle } from '@/lib/quizzes'
 import { useState } from 'react'
 import { formatDayLong, formatDuration, plural, type ActivityItem } from '@/lib/activity'
 import type { DayKey } from '@/lib/school-year'
@@ -32,13 +31,10 @@ function Row({ item, viewer }: { item: ActivityItem; viewer: 'self' | 'admin' })
       exit={{ opacity: 0, transition: { duration: 0.12 } }}
       transition={{ type: 'spring', stiffness: 380, damping: 32 }}
     >
-      <Link href={href} className="act__row" aria-label={`${quizTitle(item.quizNumber, lang)}, ${t(item.topicName)}: ${viewer === 'admin' ? t('open answers') : t('open your results')}`}>
-      <span className="act__number num" aria-hidden="true">
-        N{item.quizNumber}
-      </span>
+      <Link href={href} className="act__row" aria-label={`${item.quizName}, ${t(item.topicName)}: ${viewer === 'admin' ? t('open answers') : t('open your results')}`}>
       <div className="act__what">
-        <p className="act__topic">{t(item.topicName)}</p>
-        {item.subtopicNames.length > 0 && <p className="act__sub">{item.subtopicNames.map((n) => t(n)).join(', ')}</p>}
+        <p className="act__topic">{item.quizName}</p>
+        <p className="act__sub">{[t(item.topicName), ...item.subtopicNames.map((n) => t(n))].join(' · ')}</p>
         <p className="act__meta">
           <span>
             <CalendarDays size={14} aria-hidden="true" /> {formatDayLong(item.day, lang)}

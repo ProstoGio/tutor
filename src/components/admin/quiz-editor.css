@@ -76,19 +76,83 @@
 
 /* ---------- admin quiz list ---------- */
 .aq__row {
-  grid-template-columns: 4rem minmax(0, 1fr) 9rem auto;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 9rem auto;
 }
 
-.aq__number {
-  display: grid;
-  place-items: center;
-  height: 2.75rem;
+/* ---------- drag to reorder ---------- */
+.aq__item {
+  position: relative; /* lets Reorder lift the dragged row above the others */
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
   border-radius: var(--r-control);
-  background: var(--prussian-wash);
+  background: transparent;
+}
+
+.aq__item[data-lifted] {
+  background: var(--paper-raised);
+}
+
+.aq__handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.75rem;
+  margin-left: calc(var(--s-3) * -1);
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  color: var(--graphite);
+  cursor: grab;
+  touch-action: none; /* a finger on the handle drags instead of scrolling the page */
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+}
+
+.aq__handle:hover {
+  color: var(--ink);
+  background: rgb(var(--ink-rgb) / 0.05);
+}
+
+.aq__handle:active {
+  cursor: grabbing;
+}
+
+.aq__handle:focus-visible {
+  outline: 2px solid var(--prussian);
+  outline-offset: 1px;
   color: var(--prussian);
-  font-family: var(--font-serif);
-  font-size: var(--t-lg);
-  font-weight: 600;
+}
+
+.aq__item .aq__row {
+  margin-inline: 0 calc(var(--s-3) * -1);
+}
+
+.aq__orderbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  min-height: 1.75rem;
+  margin-bottom: var(--s-2);
+}
+
+.aq__hint {
+  color: var(--graphite);
+  font-size: var(--t-xs);
+}
+
+.aq__saved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--graphite);
+  font-size: var(--t-sm);
 }
 
 .aq__facts {
@@ -124,7 +188,7 @@
 
 @media (max-width: 720px) {
   .aq__row {
-    grid-template-columns: 3rem minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .aq__facts {

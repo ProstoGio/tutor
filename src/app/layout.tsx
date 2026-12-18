@@ -10,9 +10,8 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: 'Tutor — physics quizzes and progress', template: '%s · Tutor' },
-  description:
-    'Tutor is where a physics tutor publishes quizzes and students take them, get marked instantly and track their progress through the school year.',
+  title: { default: 'Tutor — ფიზიკის ქვიზები და პროგრესი', template: '%s · Tutor' },
+  description: 'Tutor-ზე ფიზიკის რეპეტიტორი ქვიზებს აქვეყნებს, მოსწავლეები კი მათ წერენ, მაშინვე იგებენ შედეგს და სასწავლო წლის განმავლობაში პროგრესს ადევნებენ თვალს.',
   applicationName: 'Tutor',
 }
 
@@ -35,7 +34,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     >
       <body>
         <a href="#main" className="skip-link">
-          {lang === "ka" ? "მთავარ შინაარსზე გადასვლა" : "Skip to content"}
+          მთავარ შინაარსზე გადასვლა
         </a>
         <Providers lang={lang} names={names}>
           {children}

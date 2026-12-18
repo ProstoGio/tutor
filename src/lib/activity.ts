@@ -24,7 +24,7 @@ export type EndedBy = 'submitted' | 'time-up'
 export interface ActivityItem {
   attemptId: string
   quizId: string
-  quizNumber: number
+  quizName: string
   topicName: string
   subtopicNames: string[]
   /** Tbilisi calendar day the attempt was finished. */

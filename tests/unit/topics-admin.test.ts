@@ -52,7 +52,7 @@ describe('saving topics', () => {
     await expect(saveTopic(null, { name: ' ', nameKa: '', grades: [9] }, 'a')).rejects.toThrow('Enter a name')
     await expect(saveTopic(null, { name: 'Waves', grades: [] }, 'a')).rejects.toThrow('at least one grade')
     await expect(saveTopic(null, { name: 'Waves', grades: [13] }, 'a')).rejects.toThrow('at least one grade')
-    await expect(saveTopic(null, { name: 'optics', grades: [11] }, 'a')).rejects.toThrow('already exists')
+    await expect(saveTopic(null, { name: '', nameKa: 'ოპტიკა', grades: [11] }, 'a')).rejects.toThrow('already exists')
   })
 
   it('narrows subtopic grades when the topic loses a grade', async () => {
@@ -76,7 +76,7 @@ describe('saving subtopics', () => {
 
   it('refuses grades the topic isn’t taught in and duplicate names within the topic', async () => {
     await expect(saveSubtopic('kinematics', null, { name: 'Orbits', grades: [10] }, 'a')).rejects.toThrow('main topic is taught in')
-    await expect(saveSubtopic('kinematics', null, { name: 'free fall', grades: [9] }, 'a')).rejects.toThrow('already has')
+    await expect(saveSubtopic('kinematics', null, { nameKa: 'თავისუფალი ვარდნა', grades: [9] }, 'a')).rejects.toThrow('already has')
     await expect(saveSubtopic('optics', null, { name: 'Free fall', grades: [11] }, 'a')).resolves.toBeTruthy()
   })
 })

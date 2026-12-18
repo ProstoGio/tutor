@@ -15,7 +15,7 @@ export default async function NewQuizPage() {
     <main id="main" className="app-main qe-main">
       <QuizEditor
         initial={emptyQuiz()}
-        meta={{ id: null, number: null, status: 'draft', version: 0, unpublishedChanges: false, attemptCount: 0 }}
+        meta={{ id: null, status: 'draft', version: 0, unpublishedChanges: false, attemptCount: 0 }}
         taxonomy={taxonomy}
       />
     </main>

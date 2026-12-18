@@ -1,50 +1,21 @@
 'use client'
 import { AnimatePresence, motion } from 'motion/react'
 import { Moon, Sun } from 'lucide-react'
-import { useRouter } from 'next/navigation'
-import { useState, useSyncExternalStore, useTransition } from 'react'
-import { LANG_COOKIE, THEME_COOKIE, type Lang, type Theme } from '@/lib/i18n'
-import { useLang, useT } from '../LangProvider'
+import { useSyncExternalStore } from 'react'
+import { THEME_COOKIE, type Theme } from '@/lib/i18n'
+import { useT } from '../LangProvider'
 
 const YEAR = 60 * 60 * 24 * 365
 const save = (name: string, value: string) => {
   document.cookie = `${name}=${value}; path=/; max-age=${YEAR}; samesite=lax`
 }
 
-/** The language and light/dark switches in the header. Both are remembered in a cookie, so the
- *  server renders the next page in the chosen language and theme straight away. */
+/** The light/dark switch in the header, remembered in a cookie so the server renders the next page
+ *  in the chosen theme straight away. The site is Georgian only, so there is no language switch. */
 export function Preferences() {
   return (
     <div className="prefs">
-      <LanguageSwitch />
       <ThemeSwitch />
-    </div>
-  )
-}
-
-function LanguageSwitch() {
-  const lang = useLang()
-  const t = useT()
-  const router = useRouter()
-  const [pending, startTransition] = useTransition()
-  const [shown, setShown] = useState<Lang>(lang)
-
-  function choose(next: Lang) {
-    if (next === shown) return
-    setShown(next)
-    save(LANG_COOKIE, next)
-    startTransition(() => router.refresh())
-  }
-
-  return (
-    <div className="prefs__lang" role="group" aria-label={t('Language')} data-pending={pending || undefined}>
-      {(['en', 'ka'] as const).map((l) => (
-        <button key={l} type="button" className="prefs__lang-option" aria-pressed={shown === l} lang={l} onClick={() => choose(l)}>
-          {shown === l && <motion.span layoutId="prefs-lang" className="prefs__lang-pill" transition={{ type: 'spring', stiffness: 460, damping: 34 }} aria-hidden="true" />}
-          <span className="prefs__lang-label">{l === 'en' ? 'EN' : 'ქარ'}</span>
-          <span className="sr-only">{l === 'en' ? 'English' : 'ქართული'}</span>
-        </button>
-      ))}
     </div>
   )
 }

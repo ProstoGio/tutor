@@ -5,6 +5,7 @@ import { markStatus, summarize, type AttemptReview } from '../attempts'
 import type { QuestionResult } from '../schema'
 import { readVersion, toReview } from './attempts'
 import { db } from './firebase'
+import { quizTitle } from '../quizzes'
 import { toStudentProfile } from './students'
 
 /* The tutor's side of attempts: the marking queue, marking written answers and reopening a quiz.
@@ -45,7 +46,7 @@ export interface AttemptRow {
   uid: string
   student: Student | null
   quizId: string
-  quizNumber: number
+  quizName: string
   round: number
   status: 'in_progress' | 'submitted'
   startedAt: string | null
@@ -63,7 +64,7 @@ function toRow(id: string, a: FirebaseFirestore.DocumentData, student: Student |
     uid: String(a.uid ?? ''),
     student,
     quizId: String(a.quizId ?? ''),
-    quizNumber: num(a.quizNumber),
+    quizName: quizTitle(a.quizName, a.quizNumber),
     round: num(a.round) || 1,
     status: a.status === 'submitted' ? 'submitted' : 'in_progress',
     startedAt: iso(a.startedAt),

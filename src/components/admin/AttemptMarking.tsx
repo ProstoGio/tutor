@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { reopenQuizAction, saveMarksAction } from '@/app/admin/attempts/actions'
 import type { AttemptReview } from '@/lib/attempts'
-import { quizTitle } from '@/lib/quizzes'
 import { formatWhen, plural } from '@/lib/activity'
 import { Facts, ReviewCard, ScoreRing, Tally } from '../attempt/AttemptReview'
 import { Button } from '../ui/Button'
@@ -83,7 +82,7 @@ export function AttemptMarking({ review, student, guidance, canReopen, reopened,
       toast(res.error, 'error')
       return
     }
-    toast(t('{quiz} is open again for {name}.', { quiz: quizTitle(review.quiz.number, lang), name: student.name }))
+    toast(t('{quiz} is open again for {name}.', { quiz: review.quiz.name, name: student.name }))
     router.refresh()
   }
 
@@ -96,7 +95,7 @@ export function AttemptMarking({ review, student, guidance, canReopen, reopened,
 
         <header className="qr__head">
           <div>
-            <h1 className="qr__title">{quizTitle(review.quiz.number, lang)}</h1>
+            <h1 className="qr__title">{review.quiz.name}</h1>
             <p className="qr__topic">
               <Link href={`/admin/students/${student.uid}`} className="mk__student">
                 {name}
@@ -186,7 +185,7 @@ export function AttemptMarking({ review, student, guidance, canReopen, reopened,
 
       <ConfirmDialog
         open={reopening}
-        title={t('Reopen {quiz} for {name}?', { quiz: quizTitle(review.quiz.number, lang), name: student.name })}
+        title={t('Reopen {quiz} for {name}?', { quiz: review.quiz.name, name: student.name })}
         confirmLabel="Reopen quiz"
         busy={reopenBusy}
         onConfirm={reopen}

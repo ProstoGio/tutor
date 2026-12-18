@@ -2,15 +2,16 @@ import 'server-only'
 import { Timestamp } from 'firebase-admin/firestore'
 import { finishExpired } from './attempts'
 import { db } from './firebase'
-import type { QuizListItem, QuizState, TopicOption } from '../quizzes'
+import { quizTitle, type QuizListItem, type QuizOrder, type QuizState, type TopicOption } from '../quizzes'
 import type { Grade } from '../school-year'
 
 /* Student-side quiz reads. Grade visibility is enforced HERE, in the Firestore query: a student's
    page never receives a quiz of another grade, whatever the browser asks for.
 
-   quizzes/{quizId}               { number, grade, topicId, subtopicIds[], durationMin, status,
+   quizzes/{quizId}               { name, grade, topicId, subtopicIds[], durationMin, status,
                                     questionCount, totalPoints, topicName?, subtopicNames? }
-   users/{uid}/quizStatus/{quizId} { state: "in_progress" | "completed", attemptId, deadline?, scorePct? } */
+   users/{uid}/quizStatus/{quizId} { state: "in_progress" | "completed", attemptId, deadline?, scorePct? }
+   quizOrders/{hash}              { grade|null, topicId|null, subtopicIds[], ids[] }  the tutor's order per filter */
 
 interface NamedDoc {
   id: string
@@ -39,15 +40,31 @@ const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string =>
 export interface Quizset {
   quizzes: QuizListItem[]
   topics: TopicOption[]
+  orders: QuizOrder[]
+}
+
+/** Every saved quiz order (one small document per filter the tutor has arranged). */
+export async function readQuizOrders(): Promise<QuizOrder[]> {
+  const snap = await db().collection('quizOrders').get()
+  return snap.docs.map((doc) => {
+    const d = doc.data()
+    return {
+      grade: typeof d.grade === 'number' ? d.grade : null,
+      topicId: typeof d.topicId === 'string' ? d.topicId : null,
+      subtopicIds: strings(d.subtopicIds),
+      ids: strings(d.ids),
+    }
+  })
 }
 
 export async function readQuizset(uid: string, grade: Grade): Promise<Quizset> {
   const statusCol = db().collection(`users/${uid}/quizStatus`)
-  const [quizSnap, firstStatus, topicSnap, subSnap] = await Promise.all([
+  const [quizSnap, firstStatus, topicSnap, subSnap, allOrders] = await Promise.all([
     db().collection('quizzes').where('grade', '==', grade).where('status', '==', 'published').get(),
     statusCol.get(),
     db().collection('topics').get(),
     db().collection('subtopics').get(),
+    readQuizOrders(),
   ])
 
   // A quiz whose time ran out while the student was away is graded now, so it shows as completed.
@@ -67,7 +84,7 @@ export async function readQuizset(uid: string, grade: Grade): Promise<Quizset> {
   const quizzes: QuizListItem[] = quizSnap.docs.flatMap((doc) => {
     const q = doc.data()
     // Belt and braces: the query already filters, but never let another grade through.
-    if (q.grade !== grade || q.status !== 'published' || typeof q.number !== 'number') return []
+    if (q.grade !== grade || q.status !== 'published') return []
     const subtopicIds = strings(q.subtopicIds)
     const storedSubNames = strings(q.subtopicNames)
     const s = status.get(doc.id)
@@ -75,7 +92,8 @@ export async function readQuizset(uid: string, grade: Grade): Promise<Quizset> {
     return [
       {
         id: doc.id,
-        number: q.number,
+        name: quizTitle(q.name, q.number),
+        createdAt: iso(q.createdAt) ?? '',
         topicId: String(q.topicId ?? ''),
         topicName: topics.get(q.topicId)?.name ?? (typeof q.topicName === 'string' ? q.topicName : 'Topic'),
         subtopicIds,
@@ -105,7 +123,13 @@ export async function readQuizset(uid: string, grade: Grade): Promise<Quizset> {
         .map((s) => ({ id: s.id, name: s.name })),
     }))
 
-  return { quizzes, topics: options }
+  // Only this grade's orders, and only the ids of quizzes this student can see.
+  const visible = new Set(quizzes.map((q) => q.id))
+  const orders = allOrders
+    .filter((o) => o.grade === null || o.grade === grade)
+    .map((o) => ({ ...o, ids: o.ids.filter((id) => visible.has(id)) }))
+
+  return { quizzes, topics: options, orders }
 }
 
 /** One quiz, only if it is published and of this grade. Used by the start/attempt route. */
